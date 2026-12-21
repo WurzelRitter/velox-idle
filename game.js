@@ -821,6 +821,7 @@ async function submitSaveModal() {
 
   const previousState = state;
   const previousPenalties = [...penalties];
+  const previousRuntime = getRuntimeSnapshot();
   let previousRaw = null;
   let previousOldRaw = null;
   let storageSnapshotTaken = false;
@@ -844,7 +845,7 @@ async function submitSaveModal() {
     mergeStateWithDefs(importedState);
 
     // Erst den bereinigten Stand speichern; den aktiven Spielstand erst danach austauschen.
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ ...importedState, penalties }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ ...importedState, penalties, runtime: getRuntimeSnapshot() }));
     state = importedState;
 
     evaluateAchievements();
@@ -853,6 +854,7 @@ async function submitSaveModal() {
     renderSkills();
     renderAchievements();
     updateUI();
+    renderRestoredRuntime();
     status.style.color = '#34d399';
     status.textContent = 'Spielstand geprüft, bereinigt und importiert.';
     setTimeout(() => closeSaveModal(), 600);
@@ -869,6 +871,8 @@ async function submitSaveModal() {
     }
     state = previousState;
     penalties = previousPenalties;
+    restoreRuntimeState(previousRuntime);
+    renderRestoredRuntime();
     console.warn('Spielstand-Import abgelehnt:', err);
     status.style.color = '#f87171';
     status.textContent = 'Ungültiger oder nicht speicherbarer Spielstand. Dein bisheriger Fortschritt bleibt erhalten.';
@@ -1247,8 +1251,12 @@ function resetGame() {
       localStorage.removeItem(SAVE_KEY);
       localStorage.removeItem(OLD_SAVE_KEY);
       penalties = [];
+      activeEvent = null;
+      pendingEvent = null;
       activeHack = null;
       hackResolved = false;
+      nextEventAt = Date.now() + 45000;
+      nextHackAt = Date.now() + 85000;
       state = createFreshState();
       renderUpgrades(); renderGenerators(); renderSkills(); renderAchievements(); updateUI();
       showToast('Spielstand komplett zurückgesetzt.', 'danger');
