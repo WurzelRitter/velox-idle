@@ -15,7 +15,6 @@
     }
     .font-mono { font-family: 'JetBrains Mono', monospace; }
 
-    /* Schwebende +X Animation beim Klicken */
     @keyframes floatUp {
       0% { opacity: 1; transform: translateY(0) scale(1); }
       100% { opacity: 0; transform: translateY(-55px) scale(1.15); }
@@ -30,68 +29,76 @@
       z-index: 50;
     }
 
-    /* Dezenter Puls beim Klick-Button */
-    .commit-btn:active {
-      transform: scale(0.96);
-    }
-
-    /* Feiner Glow für aktive Progress-Bars */
-    .progress-glow {
-      box-shadow: 0 0 10px rgba(16, 185, 129, 0.35);
-    }
+    .commit-btn:active { transform: scale(0.96); }
+    .progress-glow { box-shadow: 0 0 10px rgba(16, 185, 129, 0.35); }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
 
   <!-- Header -->
   <header class="border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur sticky top-0 z-20">
-    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
       <div class="flex items-center gap-3">
         <div class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400 font-mono font-bold text-sm">
           V_
         </div>
         <div>
-          <h1 class="text-sm font-semibold tracking-tight text-zinc-100">VeloxOS <span class="text-emerald-400 font-mono">IDLE</span></h1>
-          <p class="text-[11px] text-zinc-500 font-mono">idle.veloxos.org</p>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm font-semibold tracking-tight text-zinc-100">VeloxOS <span class="text-emerald-400 font-mono">IDLE</span></h1>
+            <span id="version-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-800/90 text-emerald-400 border border-zinc-700/60">v0.1</span>
+          </div>
+          <p class="text-[11px] text-zinc-500 font-mono" id="rank-display">Garage Dev</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-4 text-xs">
+      <div class="flex items-center gap-3 text-xs">
+        <div id="stars-badge" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 font-mono">
+          <span>★</span>
+          <span id="stars-count">0</span>
+          <span class="text-amber-400/70" id="stars-bonus">(+0%)</span>
+        </div>
         <div id="save-indicator" class="text-zinc-500 font-mono opacity-0 transition-opacity duration-300">
           gespeichert
         </div>
         <button onclick="resetGame()" class="px-2.5 py-1.5 rounded-md border border-zinc-800 text-zinc-400 hover:text-red-400 hover:border-red-500/40 transition-colors">
-          Reset
+          Hard Reset
         </button>
       </div>
     </div>
   </header>
 
   <!-- Main Content -->
-  <main class="max-w-5xl w-full mx-auto px-4 py-6 grid grid-cols-1 md:grid-cols-12 gap-6 flex-1">
+  <main class="max-w-6xl w-full mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1">
 
-    <!-- Linke Spalte: Stats & Haupt-Button -->
-    <section class="md:col-span-5 flex flex-col gap-4">
+    <!-- Linke Spalte: Stats, Klick-Button, Prestige & Upgrades -->
+    <section class="lg:col-span-5 flex flex-col gap-4">
+
+      <!-- Haupt-Panel -->
       <div class="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6 flex flex-col items-center text-center shadow-lg">
-        <span class="text-xs uppercase tracking-widest text-zinc-500 font-mono mb-1">Verfügbare Commits</span>
+        <span class="text-[11px] uppercase tracking-widest text-zinc-500 font-mono mb-1">Verfügbare Commits</span>
         <div id="currency-display" class="text-4xl font-bold font-mono text-zinc-50 tracking-tight">0</div>
-        <div class="mt-2 flex items-center gap-1.5 text-xs font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-          <span id="cps-display">0.0</span> / Sek
+
+        <div class="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs font-mono">
+          <div class="flex items-center gap-1.5 text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span id="cps-display">0,0</span> / Sek
+          </div>
+          <div class="text-zinc-400 bg-zinc-950/70 border border-zinc-800 px-2.5 py-1 rounded-full">
+            Gesamt: <span id="lifetime-display" class="text-zinc-200">0</span>
+          </div>
         </div>
 
-        <!-- Haupt-Klick-Button -->
         <button
           id="commit-btn"
           onclick="manualClick(event)"
-          class="commit-btn mt-8 w-full py-5 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-zinc-950 font-bold text-lg shadow-lg shadow-emerald-950/50 transition-all cursor-pointer flex flex-col items-center justify-center gap-1"
+          class="commit-btn mt-7 w-full py-5 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-zinc-950 font-bold text-lg shadow-lg shadow-emerald-950/50 transition-all cursor-pointer flex flex-col items-center justify-center gap-1"
         >
           <span>git commit -m "fix"</span>
           <span id="click-power-display" class="text-xs font-mono font-semibold opacity-80">+1 Commit</span>
         </button>
       </div>
 
-      <!-- Offline-Info / Log -->
+      <!-- Offline-Banner -->
       <div id="offline-banner" class="hidden rounded-xl border border-emerald-500/30 bg-emerald-950/30 p-4 text-xs text-emerald-200 flex items-start justify-between gap-2">
         <div>
           <p class="font-semibold text-emerald-400 mb-0.5">Während du weg warst...</p>
@@ -100,20 +107,45 @@
         <button onclick="document.getElementById('offline-banner').classList.add('hidden')" class="text-emerald-400 hover:text-emerald-200">×</button>
       </div>
 
+      <!-- Prestige / Major Release Box -->
+      <div class="rounded-2xl border border-amber-500/25 bg-gradient-to-br from-amber-950/20 to-zinc-900/60 p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-xs uppercase tracking-widest text-amber-400 font-mono">Major Release (Prestige)</h2>
+          <span class="text-[11px] font-mono text-zinc-400">Nächstes: <span id="next-version-label" class="text-amber-300">v0.2</span></span>
+        </div>
+        <p class="text-xs text-zinc-400 leading-relaxed mb-3">
+          Veröffentliche ein neues Release, um deinen Lauf zurückzusetzen. Jeder <span class="text-amber-300 font-mono">★ Star</span> gibt dauerhaft <span class="text-amber-300 font-mono">+10%</span> Output auf alles.
+        </p>
+        <div class="flex items-center justify-between gap-3">
+          <div class="text-xs font-mono text-zinc-300">
+            Bereit: <span id="pending-stars" class="text-amber-300 font-bold">+0 ★</span>
+          </div>
+          <button
+            id="prestige-btn"
+            onclick="doPrestige()"
+            disabled
+            class="px-3.5 py-2 rounded-xl font-mono text-xs font-semibold border transition-all bg-zinc-950/60 border-zinc-800 text-zinc-600 cursor-not-allowed"
+          >
+            Release starten
+          </button>
+        </div>
+      </div>
+
       <!-- Upgrades-Box -->
       <div class="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-4">
-        <h2 class="text-xs uppercase tracking-widest text-zinc-400 font-mono mb-3">Upgrades</h2>
-        <div id="upgrades-list" class="flex flex-col gap-2"></div>
+        <h2 class="text-xs uppercase tracking-widest text-zinc-400 font-mono mb-3">Upgrades & Addons</h2>
+        <div id="upgrades-list" class="flex flex-col gap-2 max-h-80 overflow-y-auto pr-1"></div>
       </div>
     </section>
 
     <!-- Rechte Spalte: Infrastruktur / Generatoren -->
-    <section class="md:col-span-7 flex flex-col gap-3">
+    <section class="lg:col-span-7 flex flex-col gap-3">
       <div class="flex items-center justify-between px-1">
         <h2 class="text-xs uppercase tracking-widest text-zinc-400 font-mono">Infrastruktur</h2>
         <div class="flex gap-1 bg-zinc-900 border border-zinc-800 rounded-lg p-0.5 text-[11px] font-mono">
           <button onclick="setBuyMode(1)" id="mode-1" class="px-2 py-0.5 rounded bg-zinc-800 text-zinc-100">x1</button>
           <button onclick="setBuyMode(10)" id="mode-10" class="px-2 py-0.5 rounded text-zinc-400 hover:text-zinc-200">x10</button>
+          <button onclick="setBuyMode(25)" id="mode-25" class="px-2 py-0.5 rounded text-zinc-400 hover:text-zinc-200">x25</button>
         </div>
       </div>
 
@@ -127,32 +159,60 @@
   </footer>
 
   <script>
-    const SAVE_KEY = 'veloxos_idle_save_v1';
+    const SAVE_KEY = 'veloxos_idle_save_v2';
+    const OLD_SAVE_KEY = 'veloxos_idle_save_v1';
+    const MILESTONES = [10, 25, 50, 100, 200, 500];
+    const STAR_THRESHOLD = 100000; // Ab 100k Lifetime Commits gibt es die ersten Stars
 
     let buyMode = 1;
 
-    const DEFAULT_STATE = () => ({
-      commits: 0,
-      totalCommits: 0,
-      clickPower: 1,
-      globalMult: 1,
-      lastTick: Date.now(),
-      generators: [
-        { id: 'script',    name: 'Shell-Skript',       desc: 'Automatisiert nervige Routineklicks.',       count: 0, baseCost: 15,     baseCps: 0.5,   progress: 0, cycleSec: 1.0 },
-        { id: 'container', name: 'Docker-Container',   desc: 'Läuft isoliert und frisst kaum RAM.',        count: 0, baseCost: 120,    baseCps: 4,     progress: 0, cycleSec: 1.6 },
-        { id: 'pipeline',  name: 'CI/CD Pipeline',     desc: 'Baut und deployed ISOs im Schlaf.',          count: 0, baseCost: 1100,   baseCps: 28,    progress: 0, cycleSec: 2.5 },
-        { id: 'mirror',    name: 'EU Mirror-Server',   desc: 'Liefert Pakete mit 10 Gbit/s aus.',          count: 0, baseCost: 12000,  baseCps: 180,   progress: 0, cycleSec: 3.5 },
-        { id: 'cluster',   name: 'Proxmox HA-Cluster', desc: 'Redundanz auf Enterprise-Niveau.',           count: 0, baseCost: 140000, baseCps: 1150,  progress: 0, cycleSec: 5.0 },
-        { id: 'kernel',    name: 'Kernel-Maintainer',  desc: 'Sendet Patches direkt nach Upstream.',       count: 0, baseCost: 1800000,baseCps: 8500,  progress: 0, cycleSec: 7.5 },
-      ],
-      upgrades: [
-        { id: 'u_mech',    name: 'Mechanische Tastatur', desc: 'Klick-Kraft ×2',             cost: 50,     bought: false, type: 'click', mult: 2 },
-        { id: 'u_nvim',    name: 'Neovim Config',        desc: 'Klick-Kraft ×3',             cost: 450,    bought: false, type: 'click', mult: 3 },
-        { id: 'u_btrfs',   name: 'Btrfs Snapshots',      desc: 'Alle Generatoren ×1.5',      cost: 2500,   bought: false, type: 'global', mult: 1.5 },
-        { id: 'u_ansible', name: 'Ansible Playbooks',    desc: 'Alle Generatoren ×2',        cost: 25000,  bought: false, type: 'global', mult: 2 },
-        { id: 'u_fiber',   name: 'Fibre Channel SAN',    desc: 'Alle Generatoren ×2.5',      cost: 250000, bought: false, type: 'global', mult: 2.5 },
-      ]
-    });
+    const RANKS = [
+      { min: 0,           name: 'Garage Dev' },
+      { min: 250,         name: 'Script Kiddie' },
+      { min: 2500,        name: 'Homelab-Tüftler' },
+      { min: 25000,       name: 'Sysadmin' },
+      { min: 250000,      name: 'DevOps Engineer' },
+      { min: 2500000,     name: 'Cloud-Architekt' },
+      { min: 50000000,    name: 'Infra-Legende' },
+    ];
+
+    const GEN_DEFS = [
+      { id: 'script',    tier: 'Tier 1 · Dev',        name: 'Bash-Skript',         desc: 'Automatisiert nervige Routineklicks.',       baseCost: 15,        baseCps: 0.5,    cycleSec: 1.0 },
+      { id: 'cron',      tier: 'Tier 1 · Dev',        name: 'Cronjob',             desc: 'Läuft pünktlich, auch ohne Kaffee.',         baseCost: 90,        baseCps: 2.5,    cycleSec: 1.3 },
+      { id: 'container', tier: 'Tier 2 · Homelab',    name: 'Docker-Container',    desc: 'Isoliert, reproduzierbar, schlank.',         baseCost: 550,       baseCps: 12,     cycleSec: 1.7 },
+      { id: 'nuc',       tier: 'Tier 2 · Homelab',    name: 'Mini-Server (NUC)',   desc: 'Summt leise im Flur und trägt das Lab.',     baseCost: 3400,      baseCps: 58,     cycleSec: 2.2 },
+      { id: 'pipeline',  tier: 'Tier 3 · Enterprise', name: 'CI/CD Pipeline',      desc: 'Baut und signiert ISOs vollautomatisch.',    baseCost: 22000,     baseCps: 290,    cycleSec: 2.8 },
+      { id: 'proxmox',   tier: 'Tier 3 · Enterprise', name: 'Proxmox HA-Cluster',  desc: 'Zwei Nodes, QDevice und ruhiger Schlaf.',    baseCost: 150000,    baseCps: 1450,   cycleSec: 3.6 },
+      { id: 'mirror',    tier: 'Tier 4 · Global',     name: 'EU Mirror-Netzwerk',  desc: 'Liefert Pakete mit 10 Gbit/s aus.',          baseCost: 1100000,   baseCps: 7800,   cycleSec: 4.5 },
+      { id: 'kernel',    tier: 'Tier 4 · Global',     name: 'Kernel-Maintainer',   desc: 'Schickt Patches direkt nach Upstream.',      baseCost: 9500000,   baseCps: 46000,  cycleSec: 6.0 },
+    ];
+
+    const UPGRADE_DEFS = [
+      { id: 'u_mech',    name: 'Mechanische Tastatur',  desc: 'Klick-Kraft ×2',              cost: 50,      type: 'click',  mult: 2 },
+      { id: 'u_tmux',    name: 'tmux Sessions',         desc: 'Bash-Skripte ×2',             cost: 220,     type: 'gen',    target: 'script',    mult: 2 },
+      { id: 'u_nvim',    name: 'Neovim Config',         desc: 'Klick-Kraft ×3',              cost: 600,     type: 'click',  mult: 3 },
+      { id: 'u_compose', name: 'Docker Compose Stacks', desc: 'Docker-Container ×2',         cost: 2400,    type: 'gen',    target: 'container', mult: 2 },
+      { id: 'u_btrfs',   name: 'Btrfs Snapshots',       desc: 'Alle Generatoren ×1.5',       cost: 8000,    type: 'global', mult: 1.5 },
+      { id: 'u_ansible', name: 'Ansible Playbooks',     desc: 'Alle Generatoren ×2',         cost: 45000,   type: 'global', mult: 2 },
+      { id: 'u_zdt',     name: 'Zero-Downtime Deploys', desc: 'CI/CD Pipelines ×2.5',        cost: 120000,  type: 'gen',    target: 'pipeline',  mult: 2.5 },
+      { id: 'u_san',     name: 'Fibre Channel SAN',     desc: 'Alle Generatoren ×2',         cost: 400000,  type: 'global', mult: 2 },
+      { id: 'u_ipv6',    name: 'IPv6 Everywhere',       desc: 'Alle Generatoren ×2.5',       cost: 2500000, type: 'global', mult: 2.5 },
+    ];
+
+    function createFreshState(keepPrestige = null) {
+      return {
+        commits: 0,
+        runCommits: 0,
+        lifetimeCommits: keepPrestige ? keepPrestige.lifetimeCommits : 0,
+        stars: keepPrestige ? keepPrestige.stars : 0,
+        releaseCount: keepPrestige ? keepPrestige.releaseCount : 0,
+        clickPower: 1,
+        globalMult: 1,
+        lastTick: Date.now(),
+        generators: GEN_DEFS.map(d => ({ ...d, count: 0, progress: 0, upMult: 1 })),
+        upgrades: UPGRADE_DEFS.map(u => ({ ...u, bought: false })),
+      };
+    }
 
     let state = loadGame();
 
@@ -168,6 +228,36 @@
       return val.toFixed(val < 10 ? 2 : 1).replace('.', ',') + ' ' + units[i];
     }
 
+    function getVersionLabel(releases) {
+      if (releases === 0) return 'v0.1';
+      if (releases < 9) return `v0.${releases + 1}`;
+      return `v${releases - 8}.0`;
+    }
+
+    function getStarMultiplier() {
+      return 1 + state.stars * 0.10;
+    }
+
+    function getPendingStars() {
+      const totalEarned = Math.floor(Math.sqrt(state.lifetimeCommits / STAR_THRESHOLD));
+      return Math.max(0, totalEarned - state.stars);
+    }
+
+    function getMilestoneMultiplier(count) {
+      let mult = 1;
+      for (const m of MILESTONES) {
+        if (count >= m) mult *= 2;
+      }
+      return mult;
+    }
+
+    function getNextMilestone(count) {
+      for (const m of MILESTONES) {
+        if (count < m) return m;
+      }
+      return null;
+    }
+
     function getGenCost(gen, amount = 1) {
       let total = 0;
       for (let i = 0; i < amount; i++) {
@@ -177,19 +267,27 @@
     }
 
     function getGenCps(gen) {
-      return gen.count * gen.baseCps * state.globalMult;
+      return gen.count * gen.baseCps * gen.upMult * getMilestoneMultiplier(gen.count) * state.globalMult * getStarMultiplier();
     }
 
     function getTotalCps() {
       return state.generators.reduce((sum, g) => sum + getGenCps(g), 0);
     }
 
-    function manualClick(e) {
-      const gain = state.clickPower * state.globalMult;
-      state.commits += gain;
-      state.totalCommits += gain;
+    function getCurrentRank() {
+      let rank = RANKS[0].name;
+      for (const r of RANKS) {
+        if (state.lifetimeCommits >= r.min) rank = r.name;
+      }
+      return rank;
+    }
 
-      // Floating +X Text
+    function manualClick(e) {
+      const gain = state.clickPower * state.globalMult * getStarMultiplier();
+      state.commits += gain;
+      state.runCommits += gain;
+      state.lifetimeCommits += gain;
+
       const el = document.createElement('div');
       el.className = 'float-num';
       el.textContent = `+${formatNum(gain)}`;
@@ -220,6 +318,27 @@
       up.bought = true;
       if (up.type === 'click') state.clickPower *= up.mult;
       if (up.type === 'global') state.globalMult *= up.mult;
+      if (up.type === 'gen') {
+        const g = state.generators.find(x => x.id === up.target);
+        if (g) g.upMult *= up.mult;
+      }
+      renderUpgrades();
+      renderGenerators();
+      updateUI();
+      saveGame();
+    }
+
+    function doPrestige() {
+      const pending = getPendingStars();
+      if (pending <= 0) return;
+      const nextVer = getVersionLabel(state.releaseCount + 1);
+      if (!confirm(`Neues Release ${nextVer} veröffentlichen?\nDu erhältst +${pending} ★ (+${pending * 10}% dauerhafter Bonus) und startest deine Infrastruktur neu.`)) return;
+
+      state = createFreshState({
+        lifetimeCommits: state.lifetimeCommits,
+        stars: state.stars + pending,
+        releaseCount: state.releaseCount + 1,
+      });
       renderUpgrades();
       renderGenerators();
       updateUI();
@@ -228,8 +347,12 @@
 
     function setBuyMode(mode) {
       buyMode = mode;
-      document.getElementById('mode-1').className = mode === 1 ? 'px-2 py-0.5 rounded bg-zinc-800 text-zinc-100' : 'px-2 py-0.5 rounded text-zinc-400 hover:text-zinc-200';
-      document.getElementById('mode-10').className = mode === 10 ? 'px-2 py-0.5 rounded bg-zinc-800 text-zinc-100' : 'px-2 py-0.5 rounded text-zinc-400 hover:text-zinc-200';
+      [1, 10, 25].forEach(m => {
+        const el = document.getElementById(`mode-${m}`);
+        el.className = mode === m
+          ? 'px-2 py-0.5 rounded bg-zinc-800 text-zinc-100'
+          : 'px-2 py-0.5 rounded text-zinc-400 hover:text-zinc-200';
+      });
       renderGenerators();
     }
 
@@ -240,13 +363,21 @@
         const cost = getGenCost(gen, buyMode);
         const canBuy = state.commits >= cost;
         const cps = getGenCps(gen);
+        const nextM = getNextMilestone(gen.count);
+        const prevM = [...MILESTONES].reverse().find(m => gen.count >= m) || 0;
+        const mPct = nextM ? Math.min(100, ((gen.count - prevM) / (nextM - prevM)) * 100) : 100;
+        const mMult = getMilestoneMultiplier(gen.count);
 
         const card = document.createElement('div');
-        card.className = 'rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-4 flex flex-col gap-3 transition-colors';
+        card.className = 'rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-4 flex flex-col gap-2.5 transition-colors';
         card.innerHTML = `
           <div class="flex items-start justify-between gap-3">
-            <div>
-              <div class="flex items-center gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-[10px] font-mono uppercase tracking-wider text-zinc-500">${gen.tier}</span>
+                ${mMult > 1 ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400">×${mMult}</span>` : ''}
+              </div>
+              <div class="flex items-center gap-2 mt-0.5">
                 <h3 class="font-semibold text-zinc-100 text-sm">${gen.name}</h3>
                 <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300" id="count-${gen.id}">${gen.count}</span>
               </div>
@@ -269,7 +400,14 @@
             <div class="flex-1 h-2 bg-zinc-950 rounded-full overflow-hidden border border-zinc-800/80">
               <div id="bar-${gen.id}" class="h-full bg-emerald-500 transition-none progress-glow" style="width: ${gen.progress * 100}%"></div>
             </div>
-            <span class="text-[11px] font-mono text-zinc-400 w-24 text-right" id="cps-${gen.id}">${cps.toFixed(1).replace('.', ',')} / s</span>
+            <span class="text-[11px] font-mono text-zinc-400 w-24 text-right" id="cps-${gen.id}">${formatNum(cps)} / s</span>
+          </div>
+
+          <div class="flex items-center gap-2 text-[10px] font-mono text-zinc-500">
+            <span>Meilenstein ${nextM ? `${gen.count}/${nextM} (×2)` : 'MAX'}</span>
+            <div class="flex-1 h-1 bg-zinc-950 rounded-full overflow-hidden">
+              <div class="h-full bg-amber-500/70" style="width: ${mPct}%"></div>
+            </div>
           </div>
         `;
         container.appendChild(card);
@@ -307,8 +445,23 @@
 
     function updateUI() {
       document.getElementById('currency-display').textContent = formatNum(state.commits);
-      document.getElementById('cps-display').textContent = getTotalCps().toFixed(1).replace('.', ',');
-      document.getElementById('click-power-display').textContent = `+${formatNum(state.clickPower * state.globalMult)} Commit`;
+      document.getElementById('lifetime-display').textContent = formatNum(state.lifetimeCommits);
+      document.getElementById('cps-display').textContent = formatNum(getTotalCps());
+      document.getElementById('click-power-display').textContent = `+${formatNum(state.clickPower * state.globalMult * getStarMultiplier())} Commit`;
+      document.getElementById('rank-display').textContent = getCurrentRank();
+      document.getElementById('version-badge').textContent = getVersionLabel(state.releaseCount);
+      document.getElementById('next-version-label').textContent = getVersionLabel(state.releaseCount + 1);
+
+      document.getElementById('stars-count').textContent = state.stars;
+      document.getElementById('stars-bonus').textContent = `(+${state.stars * 10}%)`;
+
+      const pending = getPendingStars();
+      document.getElementById('pending-stars').textContent = `+${pending} ★`;
+      const pBtn = document.getElementById('prestige-btn');
+      pBtn.disabled = pending <= 0;
+      pBtn.className = pending > 0
+        ? 'px-3.5 py-2 rounded-xl font-mono text-xs font-semibold border transition-all bg-amber-500/20 border-amber-500/50 text-amber-300 hover:bg-amber-500/30 cursor-pointer'
+        : 'px-3.5 py-2 rounded-xl font-mono text-xs font-semibold border transition-all bg-zinc-950/60 border-zinc-800 text-zinc-600 cursor-not-allowed';
 
       for (const gen of state.generators) {
         const bar = document.getElementById(`bar-${gen.id}`);
@@ -349,42 +502,62 @@
     }
 
     function loadGame() {
-      const raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return DEFAULT_STATE();
+      const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(OLD_SAVE_KEY);
+      if (!raw) return createFreshState();
       try {
         const parsed = JSON.parse(raw);
-        const now = Date.now();
-        const elapsedSec = Math.max(0, (now - (parsed.lastTick || now)) / 1000);
+        const fresh = createFreshState();
+        fresh.commits = parsed.commits || 0;
+        fresh.runCommits = parsed.runCommits || parsed.totalCommits || 0;
+        fresh.lifetimeCommits = parsed.lifetimeCommits || parsed.totalCommits || 0;
+        fresh.stars = parsed.stars || 0;
+        fresh.releaseCount = parsed.releaseCount || 0;
+        fresh.clickPower = parsed.clickPower || 1;
+        fresh.globalMult = parsed.globalMult || 1;
 
-        // Offline-Fortschritt berechnen (max 24h)
-        const cappedSec = Math.min(elapsedSec, 86400);
-        const cps = (parsed.generators || []).reduce((s, g) => s + g.count * g.baseCps * (parsed.globalMult || 1), 0);
+        for (const g of fresh.generators) {
+          const old = (parsed.generators || []).find(x => x.id === g.id);
+          if (old) {
+            g.count = old.count || 0;
+            g.progress = old.progress || 0;
+            g.upMult = old.upMult || 1;
+          }
+        }
+        for (const u of fresh.upgrades) {
+          const old = (parsed.upgrades || []).find(x => x.id === u.id);
+          if (old && old.bought) u.bought = true;
+        }
+
+        const now = Date.now();
+        const cappedSec = Math.min(Math.max(0, (now - (parsed.lastTick || now)) / 1000), 86400);
+        const cps = fresh.generators.reduce((s, g) => s + g.count * g.baseCps * g.upMult * getMilestoneMultiplier(g.count) * fresh.globalMult * (1 + fresh.stars * 0.10), 0);
         if (cappedSec > 10 && cps > 0) {
           const gained = cps * cappedSec;
-          parsed.commits += gained;
-          parsed.totalCommits += gained;
+          fresh.commits += gained;
+          fresh.runCommits += gained;
+          fresh.lifetimeCommits += gained;
           setTimeout(() => {
             document.getElementById('offline-banner').classList.remove('hidden');
-            document.getElementById('offline-text').textContent = `Deine Server liefen ${Math.floor(cappedSec)}s weiter und haben +${formatNum(gained)} Commits produziert.`;
+            document.getElementById('offline-text').textContent = `Deine Infrastruktur lief ${Math.floor(cappedSec)}s weiter und hat +${formatNum(gained)} Commits erzeugt.`;
           }, 200);
         }
-        parsed.lastTick = now;
-        return parsed;
+        fresh.lastTick = now;
+        return fresh;
       } catch {
-        return DEFAULT_STATE();
+        return createFreshState();
       }
     }
 
     function resetGame() {
-      if (!confirm('Spielstand wirklich komplett zurücksetzen?')) return;
+      if (!confirm('Spielstand wirklich komplett inklusive Stars zurücksetzen?')) return;
       localStorage.removeItem(SAVE_KEY);
-      state = DEFAULT_STATE();
+      localStorage.removeItem(OLD_SAVE_KEY);
+      state = createFreshState();
       renderUpgrades();
       renderGenerators();
       updateUI();
     }
 
-    // Game Loop (~20 FPS für flüssige Progress-Bars)
     setInterval(() => {
       const now = Date.now();
       const dt = (now - state.lastTick) / 1000;
@@ -398,7 +571,8 @@
           gen.progress -= cycles;
           const payout = getGenCps(gen) * gen.cycleSec * cycles;
           state.commits += payout;
-          state.totalCommits += payout;
+          state.runCommits += payout;
+          state.lifetimeCommits += payout;
         }
       }
       updateUI();
