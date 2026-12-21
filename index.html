@@ -54,6 +54,9 @@
           <div id="event-pill" class="pill-amber hidden">
             <span id="event-pill-text"></span>
           </div>
+          <div id="penalty-pill" class="pill-danger hidden">
+            <span id="penalty-pill-text"></span>
+          </div>
         </div>
 
         <button id="commit-btn" class="commit-btn" onclick="manualClick(event)">
@@ -68,6 +71,20 @@
           <div id="event-desc" style="color:#e4e4e7;margin-top:2px"></div>
         </div>
         <button id="event-action" class="event-btn mono" onclick="triggerEvent()">Aktivieren</button>
+      </div>
+
+      <div id="hack-banner" class="banner hack hidden">
+        <div style="flex:1;min-width:0">
+          <div class="hack-head mono">
+            <span id="hack-title" style="font-weight:700;color:#fca5a5"></span>
+            <span id="hack-timer" class="hack-timer"></span>
+          </div>
+          <div id="hack-desc" style="color:#fecaca;margin-top:2px"></div>
+          <div class="hack-bar-track">
+            <div id="hack-bar-fill" class="hack-bar-fill"></div>
+          </div>
+        </div>
+        <button id="hack-btn" class="hack-btn mono" onclick="defendHack()">Patch (0/5)</button>
       </div>
 
       <div id="offline-banner" class="banner offline hidden">
@@ -98,26 +115,35 @@
         </div>
         <div id="upgrades-list" class="upgrades-list"></div>
       </div>
-
-      <div class="card">
-        <div class="section-head" style="padding:0;margin-bottom:10px">
-          <span class="eyebrow mono">Achievements</span>
-          <span id="ach-progress" class="mono" style="font-size:11px;color:#fcd34d">0 / 8 (+0%)</span>
-        </div>
-        <div id="achievements-list" class="ach-grid"></div>
-      </div>
     </section>
 
     <section class="col">
       <div class="section-head">
-        <span class="eyebrow mono">Infrastruktur</span>
-        <div class="mode-group mono">
+        <div class="tab-group mono">
+          <button id="tab-infra" class="tab-btn active" onclick="setRightTab('infra')">Infrastruktur</button>
+          <button id="tab-ach" class="tab-btn" onclick="setRightTab('ach')">
+            Achievements <span id="ach-tab-count" class="tab-badge">0/8</span>
+          </button>
+        </div>
+
+        <div id="buy-mode-group" class="mode-group mono">
           <button id="mode-1" class="mode-btn active" onclick="setBuyMode(1)">x1</button>
           <button id="mode-10" class="mode-btn" onclick="setBuyMode(10)">x10</button>
           <button id="mode-25" class="mode-btn" onclick="setBuyMode(25)">x25</button>
         </div>
       </div>
+
       <div id="generators-list" class="gen-list"></div>
+
+      <div id="achievements-panel" class="hidden">
+        <div class="card" style="margin-bottom:12px">
+          <div class="ach-summary mono">
+            <span>Freigeschaltet: <strong id="ach-progress" style="color:#fcd34d">0 / 8</strong></span>
+            <span>Bonus: <strong id="ach-bonus" style="color:#34d399">+0%</strong></span>
+          </div>
+        </div>
+        <div id="achievements-list" class="ach-grid-full"></div>
+      </div>
     </section>
   </main>
 

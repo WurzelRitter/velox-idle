@@ -2,6 +2,9 @@ const SAVE_KEY = 'veloxos_idle_save_v2';
 const OLD_SAVE_KEY = 'veloxos_idle_save_v1';
 const MILESTONES = [10, 25, 50, 100, 200, 500];
 const STAR_THRESHOLD = 100000;
+const PENALTY_DURATION_MS = 120000; // 2 Minuten
+const PENALTY_STEP = 0.08; // -8% pro fehlgeschlagenem Hack
+const MIN_PENALTY_MULT = 0.25; // Deckel: mindestens 25% Output (nie negativ)
 
 const COMMIT_MSGS = [
   'git commit -m "fix"',
@@ -52,17 +55,27 @@ const ACHIEVEMENT_DEFS = [
   { id: 'a_100k', name: 'Six Figures', desc: 'Erreiche 100 K Lifetime-Commits.', check: s => s.lifetimeCommits >= 100000 },
   { id: 'a_prestige', name: 'Release Manager', desc: 'Veröffentliche dein erstes Major Release.', check: s => s.releaseCount >= 1 },
   { id: 'a_event', name: 'Hotfix Hero', desc: 'Löse mindestens ein Event aus.', check: s => s.eventsTriggered >= 1 },
-  { id: 'a_offline', name: 'Unattended', desc: 'Kehre mit Offline-Fortschritt zurück.', check: s => s.offlineReturns >= 1 },
+  { id: 'a_hack_defend', name: 'Blue Team', desc: 'Wehre erfolgreich ein Hacker-Event ab.', check: s => s.hacksDefended >= 1 },
   { id: 'a_10m', name: 'Infra-Legende', desc: 'Erreiche 10 M Lifetime-Commits.', check: s => s.lifetimeCommits >= 10000000 },
 ];
 
+const HACK_SCENARIOS = [
+  { title: 'SSH Brute-Force', desc: 'Botnet hämmert auf Port 22. Schnell patchen!', clicks: 6, durationSec: 13 },
+  { title: 'Supply-Chain-Inject', desc: 'Verdächtiges Paket im Mirror erkannt.', clicks: 8, durationSec: 14 },
+  { title: 'Rogue Cronjob', desc: 'Fremder Root-Job will CPU abziehen.', clicks: 5, durationSec: 11 },
+];
+
 let buyMode = 1;
+let rightTab = 'infra';
 let soundEnabled = true;
 let audioCtx = null;
 let commitIdx = 0;
 let activeEvent = null;
 let pendingEvent = null;
 let nextEventAt = Date.now() + 45000;
+let activeHack = null; // { title, desc, clicksDone, clicksNeeded, endsAt, totalMs }
+let nextHackAt = Date.now() + 95000;
+let penalties = []; // Array von Timestamps (endsAt), max 6 aktiv
 let modalMode = 'export';
 
 function playTone(freq, duration = 0.045, type = 'triangle', gainVal = 0.04) {
@@ -97,6 +110,7 @@ function createFreshState(keepMeta = null) {
     stars: keepMeta ? keepMeta.stars : 0,
     releaseCount: keepMeta ? keepMeta.releaseCount : 0,
     eventsTriggered: keepMeta ? keepMeta.eventsTriggered : 0,
+    hacksDefended: keepMeta ? keepMeta.hacksDefended : 0,
     offlineReturns: keepMeta ? keepMeta.offlineReturns : 0,
     achievements: keepMeta ? [...keepMeta.achievements] : [],
     clickPower: 1,
@@ -122,6 +136,14 @@ function getVersionLabel(r) { return r === 0 ? 'v0.1' : r < 9 ? `v0.${r + 1}` : 
 function getStarMult() { return 1 + state.stars * 0.10; }
 function getAchievementMult() { return 1 + state.achievements.length * 0.02; }
 function getEventMult() { return activeEvent && Date.now() < activeEvent.endsAt ? activeEvent.mult : 1; }
+
+function getPenaltyMult() {
+  const now = Date.now();
+  penalties = penalties.filter(t => t > now);
+  if (!penalties.length) return 1;
+  return Math.max(MIN_PENALTY_MULT, 1 - penalties.length * PENALTY_STEP);
+}
+
 function getPendingStars() { return Math.max(0, Math.floor(Math.sqrt(state.lifetimeCommits / STAR_THRESHOLD)) - state.stars); }
 function getMilestoneMult(count) { return MILESTONES.reduce((m, x) => count >= x ? m * 2 : m, 1); }
 function getNextMilestone(count) { return MILESTONES.find(x => count < x) || null; }
@@ -133,7 +155,7 @@ function getGenCost(gen, amount = 1) {
 }
 
 function getGenCps(gen) {
-  return gen.count * gen.baseCps * gen.upMult * getMilestoneMult(gen.count) * state.globalMult * getStarMult() * getAchievementMult() * getEventMult();
+  return gen.count * gen.baseCps * gen.upMult * getMilestoneMult(gen.count) * state.globalMult * getStarMult() * getAchievementMult() * getEventMult() * getPenaltyMult();
 }
 
 function getTotalCps() { return state.generators.reduce((s, g) => s + getGenCps(g), 0); }
@@ -142,6 +164,16 @@ function getCurrentRank() {
   let rank = RANKS[0].name;
   for (const r of RANKS) if (state.lifetimeCommits >= r.min) rank = r.name;
   return rank;
+}
+
+function setRightTab(tab) {
+  rightTab = tab;
+  document.getElementById('tab-infra').classList.toggle('active', tab === 'infra');
+  document.getElementById('tab-ach').classList.toggle('active', tab === 'ach');
+  document.getElementById('buy-mode-group').classList.toggle('hidden', tab !== 'infra');
+  document.getElementById('generators-list').classList.toggle('hidden', tab !== 'infra');
+  document.getElementById('achievements-panel').classList.toggle('hidden', tab !== 'ach');
+  if (tab === 'ach') renderAchievements();
 }
 
 function evaluateAchievements() {
@@ -159,7 +191,7 @@ function evaluateAchievements() {
 }
 
 function manualClick(e) {
-  const gain = state.clickPower * state.globalMult * getStarMult() * getAchievementMult() * getEventMult();
+  const gain = state.clickPower * state.globalMult * getStarMult() * getAchievementMult() * getEventMult() * getPenaltyMult();
   state.commits += gain;
   state.runCommits += gain;
   state.lifetimeCommits += gain;
@@ -234,6 +266,50 @@ function triggerEvent() {
   saveGame();
 }
 
+function defendHack() {
+  if (!activeHack) return;
+  activeHack.clicksDone += 1;
+  playTone(540 + activeHack.clicksDone * 45, 0.04, 'square', 0.025);
+
+  if (activeHack.clicksDone >= activeHack.clicksNeeded) {
+    const reward = Math.max(50, getTotalCps() * 12);
+    state.commits += reward;
+    state.runCommits += reward;
+    state.lifetimeCommits += reward;
+    state.hacksDefended += 1;
+    activeHack = null;
+    nextHackAt = Date.now() + 110000;
+    document.getElementById('hack-banner').classList.add('hidden');
+    playTone(960, 0.18, 'triangle', 0.05);
+    evaluateAchievements();
+    updateUI();
+    saveGame();
+    return;
+  }
+  updateHackUI();
+}
+
+function failHack() {
+  if (!activeHack) return;
+  activeHack = null;
+  nextHackAt = Date.now() + 100000;
+  document.getElementById('hack-banner').classList.add('hidden');
+  if (penalties.length < 6) {
+    penalties.push(Date.now() + PENALTY_DURATION_MS);
+  }
+  playTone(190, 0.25, 'sawtooth', 0.045);
+  updateUI();
+}
+
+function updateHackUI() {
+  if (!activeHack) return;
+  const remMs = Math.max(0, activeHack.endsAt - Date.now());
+  const pct = Math.max(0, Math.min(100, (remMs / activeHack.totalMs) * 100));
+  document.getElementById('hack-timer').textContent = `${(remMs / 1000).toFixed(1)}s`;
+  document.getElementById('hack-bar-fill').style.width = `${pct}%`;
+  document.getElementById('hack-btn').textContent = `Patch (${activeHack.clicksDone}/${activeHack.clicksNeeded})`;
+}
+
 function doPrestige() {
   const pending = getPendingStars();
   if (pending <= 0) return;
@@ -244,6 +320,7 @@ function doPrestige() {
     stars: state.stars + pending,
     releaseCount: state.releaseCount + 1,
     eventsTriggered: state.eventsTriggered,
+    hacksDefended: state.hacksDefended,
     offlineReturns: state.offlineReturns,
     achievements: state.achievements,
   });
@@ -404,7 +481,11 @@ function renderAchievements() {
   if (!container) return;
   const unlocked = state.achievements.length;
   const prog = document.getElementById('ach-progress');
-  if (prog) prog.textContent = `${unlocked} / ${ACHIEVEMENT_DEFS.length} (+${unlocked * 2}%)`;
+  const bonus = document.getElementById('ach-bonus');
+  const tabCount = document.getElementById('ach-tab-count');
+  if (prog) prog.textContent = `${unlocked} / ${ACHIEVEMENT_DEFS.length}`;
+  if (bonus) bonus.textContent = `+${unlocked * 2}%`;
+  if (tabCount) tabCount.textContent = `${unlocked}/${ACHIEVEMENT_DEFS.length}`;
 
   container.innerHTML = '';
   for (const def of ACHIEVEMENT_DEFS) {
@@ -427,13 +508,16 @@ function updateUI() {
   document.getElementById('currency-display').textContent = formatNum(state.commits);
   document.getElementById('lifetime-display').textContent = formatNum(state.lifetimeCommits);
   document.getElementById('cps-display').textContent = formatNum(totalCps);
-  document.getElementById('click-power-display').textContent = `+${formatNum(state.clickPower * state.globalMult * getStarMult() * getAchievementMult() * getEventMult())} Commit`;
+  document.getElementById('click-power-display').textContent = `+${formatNum(state.clickPower * state.globalMult * getStarMult() * getAchievementMult() * getEventMult() * getPenaltyMult())} Commit`;
   document.getElementById('rank-display').textContent = getCurrentRank();
   document.getElementById('version-badge').textContent = getVersionLabel(state.releaseCount);
   document.getElementById('next-version-label').textContent = getVersionLabel(state.releaseCount + 1);
   document.getElementById('stars-count').textContent = state.stars;
   document.getElementById('stars-bonus').textContent = `(+${state.stars * 10}%)`;
   document.title = `${formatNum(state.commits)} Commits · VeloxOS Idle`;
+
+  const tabCount = document.getElementById('ach-tab-count');
+  if (tabCount) tabCount.textContent = `${state.achievements.length}/${ACHIEVEMENT_DEFS.length}`;
 
   const pill = document.getElementById('event-pill');
   if (activeEvent && Date.now() < activeEvent.endsAt) {
@@ -443,6 +527,17 @@ function updateUI() {
   } else {
     activeEvent = null;
     pill.classList.add('hidden');
+  }
+
+  const penPill = document.getElementById('penalty-pill');
+  const penMult = getPenaltyMult();
+  if (penMult < 1) {
+    const maxRem = Math.ceil((Math.max(...penalties) - Date.now()) / 1000);
+    const lossPct = Math.round((1 - penMult) * 100);
+    penPill.classList.remove('hidden');
+    document.getElementById('penalty-pill-text').textContent = `Malus -${lossPct}% (${maxRem}s)`;
+  } else {
+    penPill.classList.add('hidden');
   }
 
   const pending = getPendingStars();
@@ -484,6 +579,7 @@ function loadGame() {
     fresh.stars = parsed.stars || 0;
     fresh.releaseCount = parsed.releaseCount || 0;
     fresh.eventsTriggered = parsed.eventsTriggered || 0;
+    fresh.hacksDefended = parsed.hacksDefended || 0;
     fresh.offlineReturns = parsed.offlineReturns || 0;
     fresh.achievements = Array.isArray(parsed.achievements) ? parsed.achievements : [];
     fresh.clickPower = parsed.clickPower || 1;
@@ -517,6 +613,8 @@ function resetGame() {
   if (!confirm('Spielstand wirklich komplett inklusive Stars & Achievements zurücksetzen?')) return;
   localStorage.removeItem(SAVE_KEY);
   localStorage.removeItem(OLD_SAVE_KEY);
+  penalties = [];
+  activeHack = null;
   state = createFreshState();
   renderUpgrades(); renderGenerators(); renderAchievements(); updateUI();
 }
@@ -547,6 +645,29 @@ setInterval(() => {
     document.getElementById('event-desc').textContent = isBoost ? '30 Sekunden lang dreifacher Output auf alles.' : `Sofort +${formatNum(pendingEvent.bonus)} Commits einsammeln.`;
     document.getElementById('event-action').textContent = isBoost ? 'Boost starten' : 'Einsammeln';
     banner.classList.remove('hidden');
+  }
+
+  if (!activeHack && now >= nextHackAt && state.lifetimeCommits >= 1000) {
+    const sc = HACK_SCENARIOS[Math.floor(Math.random() * HACK_SCENARIOS.length)];
+    activeHack = {
+      title: sc.title,
+      desc: sc.desc,
+      clicksDone: 0,
+      clicksNeeded: sc.clicks,
+      totalMs: sc.durationSec * 1000,
+      endsAt: now + sc.durationSec * 1000,
+    };
+    document.getElementById('hack-title').textContent = activeHack.title;
+    document.getElementById('hack-desc').textContent = activeHack.desc;
+    document.getElementById('hack-banner').classList.remove('hidden');
+    playTone(260, 0.16, 'sawtooth', 0.035);
+    updateHackUI();
+  } else if (activeHack) {
+    if (now >= activeHack.endsAt) {
+      failHack();
+    } else {
+      updateHackUI();
+    }
   }
 
   evaluateAchievements();
