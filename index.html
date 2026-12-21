@@ -168,17 +168,19 @@
     VeloxOS — Minimal, Fast, Yours. 100% lokal im Browser (keine Telemetrie, kein Tracking).
   </footer>
 
-  <div id="save-modal" class="modal-backdrop hidden" data-action="close-modal-backdrop">
+  <div id="save-modal" class="modal-backdrop hidden" data-action="close-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="save-modal-title">
     <div class="modal-card">
       <div class="prestige-head">
         <span id="save-modal-title" class="prestige-title mono">Spielstand Export</span>
-        <button class="btn" data-action="close-modal">×</button>
+        <button class="btn" data-action="close-modal" aria-label="Schließen">×</button>
       </div>
       <p id="save-modal-desc" class="prestige-desc"></p>
+      <div id="save-modal-meta" class="modal-meta mono hidden"></div>
       <textarea id="save-modal-area" class="save-area mono" spellcheck="false"></textarea>
       <div class="modal-foot">
         <span id="save-modal-status" class="mono" style="font-size:11px;color:#34d399"></span>
         <div style="display:flex;gap:8px">
+          <button id="save-modal-cancel" class="btn mono hidden" data-action="close-modal">Abbrechen</button>
           <button id="save-modal-primary" class="buy-btn ready mono" data-action="submit-modal">Kopieren</button>
         </div>
       </div>
