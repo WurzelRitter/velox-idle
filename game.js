@@ -632,6 +632,13 @@ function doPrestige() {
     confirmLabel: 'Release veröffentlichen',
     variant: 'amber',
     onConfirm: () => {
+      activeEvent = null;
+      pendingEvent = null;
+      activeHack = null;
+      hackResolved = false;
+      penalties = [];
+      nextEventAt = Date.now() + 45000;
+      nextHackAt = Date.now() + 85000;
       state = createFreshState({
         lifetimeCommits: state.lifetimeCommits,
         stars: state.stars + pending,
@@ -688,7 +695,7 @@ function openSaveModal(mode) {
   if (mode === 'export') {
     title.textContent = 'Spielstand Export';
     desc.textContent = 'Kopiere diesen Code (lokal, ohne Server-Übertragung), um deinen Fortschritt zu sichern.';
-    area.value = encodeSave(state);
+    area.value = encodeSave({ ...state, penalties });
     area.readOnly = true;
     primary.textContent = 'Kopieren';
   } else {
