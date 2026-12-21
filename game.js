@@ -644,6 +644,7 @@ function failHack(reason = 'Zeit abgelaufen!') {
   playSfx('hack-fail');
   showToast(`Hack fehlgeschlagen: ${reason}`, 'danger');
   updateUI();
+  saveGame();
 }
 
 function updateHackUI() {
@@ -777,7 +778,7 @@ function openSaveModal(mode) {
   if (mode === 'export') {
     title.textContent = 'Spielstand Export';
     desc.textContent = 'Kopiere diesen Code (lokal, ohne Server-Übertragung), um deinen Fortschritt zu sichern.';
-    area.value = encodeSave({ ...state, penalties });
+    area.value = encodeSave({ ...state, penalties, runtime: getRuntimeSnapshot() });
     area.readOnly = true;
     primary.textContent = 'Kopieren';
   } else {
@@ -1061,11 +1062,93 @@ function updateUI() {
   }
 }
 
+function getRuntimeSnapshot() {
+  return { activeEvent, pendingEvent, nextEventAt, activeHack, hackResolved, nextHackAt };
+}
+
+function restoreRuntimeState(runtime, now = Date.now()) {
+  const validTime = (value, fallback) =>
+    typeof value === 'number' && Number.isFinite(value) &&
+    value >= now - 86400000 && value <= now + 86400000 ? value : fallback;
+
+  activeEvent = runtime?.activeEvent?.kind === 'boost' &&
+    Number.isFinite(runtime.activeEvent.mult) && Number.isFinite(runtime.activeEvent.endsAt) &&
+    runtime.activeEvent.endsAt > now
+      ? { kind: 'boost', mult: sanitizeNumber(runtime.activeEvent.mult, 1, 1, 10), endsAt: validTime(runtime.activeEvent.endsAt, now) }
+      : null;
+
+  if (runtime?.pendingEvent?.kind === 'boost') {
+    pendingEvent = { kind: 'boost', mult: sanitizeNumber(runtime.pendingEvent.mult, 3, 1, 10), durationSec: sanitizeNumber(runtime.pendingEvent.durationSec, 30, 1, 300) };
+  } else if (runtime?.pendingEvent?.kind === 'bounty') {
+    pendingEvent = { kind: 'bounty', bonus: sanitizeNumber(runtime.pendingEvent.bonus, 100, 0, Number.MAX_SAFE_INTEGER) };
+  } else pendingEvent = null;
+
+  nextEventAt = validTime(runtime?.nextEventAt, now + 45000);
+
+  const hack = runtime?.activeHack;
+  if (hack?.type === 'click' && Number.isFinite(hack.endsAt) && Number.isFinite(hack.totalMs) &&
+      Number.isFinite(hack.clicksNeeded) && Number.isFinite(hack.clicksDone)) {
+    activeHack = {
+      type: 'click',
+      clicksDone: Math.floor(sanitizeNumber(hack.clicksDone, 0, 0, 1000)),
+      clicksNeeded: Math.floor(sanitizeNumber(hack.clicksNeeded, 6, 1, 1000)),
+      totalMs: sanitizeNumber(hack.totalMs, 13000, 1000, 300000),
+      endsAt: validTime(hack.endsAt, now),
+    };
+  } else if (hack?.type === 'choice' && Array.isArray(hack.options) && hack.options.length > 0 &&
+      hack.options.length <= 20 && Number.isFinite(hack.endsAt) && Number.isFinite(hack.totalMs)) {
+    activeHack = {
+      type: 'choice',
+      options: hack.options.filter(opt => opt && typeof opt.label === 'string').map(opt => ({ label: opt.label.slice(0, 200), ok: Boolean(opt.ok) })),
+      totalMs: sanitizeNumber(hack.totalMs, 15000, 1000, 300000),
+      endsAt: validTime(hack.endsAt, now),
+    };
+    if (!activeHack.options.length) activeHack = null;
+  } else activeHack = null;
+
+  hackResolved = Boolean(runtime?.hackResolved);
+  nextHackAt = validTime(runtime?.nextHackAt, now + 85000);
+}
+
+function renderRestoredRuntime() {
+  if (pendingEvent) {
+    const isBoost = pendingEvent.kind === 'boost';
+    document.getElementById('event-title').textContent = isBoost ? 'PR gemerged (×3 Boost)' : 'Hotfix-Bounty entdeckt';
+    document.getElementById('event-desc').textContent = isBoost ? '30 Sekunden lang dreifacher Output auf alles.' : `Sofort +${formatNum(pendingEvent.bonus)} Commits einsammeln.`;
+    document.getElementById('event-action').textContent = isBoost ? 'Boost starten' : 'Einsammeln';
+    document.getElementById('event-banner').classList.remove('hidden');
+  } else document.getElementById('event-banner').classList.add('hidden');
+
+  if (!activeHack) return;
+  document.getElementById('hack-title').textContent = 'Wiederhergestellter Hacker-Angriff';
+  document.getElementById('hack-desc').textContent = 'Der laufende Angriff wurde nach dem Neuladen wiederhergestellt.';
+  const patchBtn = document.getElementById('hack-btn');
+  const choicesEl = document.getElementById('hack-choices');
+  if (activeHack.type === 'choice') {
+    patchBtn.classList.add('hidden');
+    choicesEl.classList.remove('hidden');
+    choicesEl.innerHTML = '';
+    activeHack.options.forEach((opt, idx) => {
+      const button = document.createElement('button');
+      button.className = 'hack-choice-btn mono';
+      button.dataset.hackChoice = String(idx);
+      button.textContent = opt.label;
+      choicesEl.appendChild(button);
+    });
+  } else {
+    choicesEl.classList.add('hidden');
+    choicesEl.innerHTML = '';
+    patchBtn.classList.remove('hidden');
+  }
+  document.getElementById('hack-banner').classList.remove('hidden');
+  updateHackUI();
+}
+
 function saveGame() {
   if (!state) return;
   state.lastTick = Date.now();
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ ...state, penalties }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ ...state, penalties, runtime: getRuntimeSnapshot() }));
     const ind = document.getElementById('save-indicator');
     if (ind) {
       ind.textContent = 'gespeichert';
@@ -1097,6 +1180,7 @@ function loadGame() {
   }
   try {
     const parsed = JSON.parse(raw);
+    restoreRuntimeState(parsed.runtime);
     const fresh = createFreshState();
     fresh.commits = sanitizeNumber(parsed.commits, 0, 0);
     fresh.lifetimeCommits = sanitizeNumber(parsed.lifetimeCommits ?? parsed.totalCommits, 0, 0);
@@ -1210,12 +1294,13 @@ function spawnHackEvent(now) {
   banner.classList.remove('hidden');
   playSfx('hack-fail');
   updateHackUI();
+  saveGame();
 }
 
 function tick() {
   if (!state) return;
   const now = Date.now();
-  const dt = (now - state.lastTick) / 1000;
+  const dt = Math.min(5, Math.max(0, (now - state.lastTick) / 1000));
   state.lastTick = now;
 
   for (const gen of state.generators) {
@@ -1234,6 +1319,7 @@ function tick() {
     pendingEvent = isBoost
       ? { kind: 'boost', mult: 3, durationSec: 30 }
       : { kind: 'bounty', bonus: Math.max(100, getTotalCps() * 25) };
+    saveGame();
     const banner = document.getElementById('event-banner');
     document.getElementById('event-title').textContent = isBoost ? 'PR gemerged (×3 Boost)' : 'Hotfix-Bounty entdeckt';
     document.getElementById('event-desc').textContent = isBoost ? '30 Sekunden lang dreifacher Output auf alles.' : `Sofort +${formatNum(pendingEvent.bonus)} Commits einsammeln.`;
@@ -1311,6 +1397,8 @@ async function initGame() {
   defs = { generators, upgrades, skills, achievements, hacks };
 
   state = loadGame();
+  // Offline-Ertrag sofort festschreiben, damit ein schneller Reload ihn nicht erneut vergütet.
+  saveGame();
   bindEvents();
   evaluateAchievements();
   renderUpgrades();
@@ -1318,6 +1406,7 @@ async function initGame() {
   renderSkills();
   renderAchievements();
   updateUI();
+  renderRestoredRuntime();
 
   if (!loopStarted) {
     loopStarted = true;
