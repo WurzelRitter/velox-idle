@@ -74,7 +74,7 @@
       </div>
 
       <div id="hack-banner" class="banner hack hidden">
-        <div style="flex:1;min-width:0">
+        <div style="flex:1;min-width:0;width:100%">
           <div class="hack-head mono">
             <span id="hack-title" style="font-weight:700;color:#fca5a5"></span>
             <span id="hack-timer" class="hack-timer"></span>
@@ -83,6 +83,7 @@
           <div class="hack-bar-track">
             <div id="hack-bar-fill" class="hack-bar-fill"></div>
           </div>
+          <div id="hack-choices" class="hack-choices hidden"></div>
         </div>
         <button id="hack-btn" class="hack-btn mono" onclick="defendHack()">Patch (0/5)</button>
       </div>
@@ -101,7 +102,7 @@
           <span class="mono" style="font-size:11px;color:#a1a1aa">Nächstes: <span id="next-version-label" style="color:#fcd34d">v0.2</span></span>
         </div>
         <p class="prestige-desc">
-          Veröffentliche ein neues Release für einen Reset. Jeder <span class="mono" style="color:#fcd34d">★ Star</span> gibt dauerhaft <span class="mono" style="color:#fcd34d">+10%</span> Output.
+          Veröffentliche ein neues Release für einen Reset. Jeder <span class="mono" style="color:#fcd34d">★ Star</span> gibt dauerhaft <span class="mono" style="color:#fcd34d">+3%</span> Output und kann im <span class="mono" style="color:#fcd34d">Skilltree</span> ausgegeben werden.
         </p>
         <div class="prestige-foot">
           <span class="mono" style="font-size:12px;color:#e4e4e7">Bereit: <strong id="pending-stars" style="color:#fcd34d">+0 ★</strong></span>
@@ -121,6 +122,9 @@
       <div class="section-head">
         <div class="tab-group mono">
           <button id="tab-infra" class="tab-btn active" onclick="setRightTab('infra')">Infrastruktur</button>
+          <button id="tab-skills" class="tab-btn" onclick="setRightTab('skills')">
+            Skilltree <span id="skill-tab-count" class="tab-badge amber">0 ★</span>
+          </button>
           <button id="tab-ach" class="tab-btn" onclick="setRightTab('ach')">
             Achievements <span id="ach-tab-count" class="tab-badge">0/8</span>
           </button>
@@ -130,10 +134,21 @@
           <button id="mode-1" class="mode-btn active" onclick="setBuyMode(1)">x1</button>
           <button id="mode-10" class="mode-btn" onclick="setBuyMode(10)">x10</button>
           <button id="mode-25" class="mode-btn" onclick="setBuyMode(25)">x25</button>
+          <button id="mode-max" class="mode-btn" onclick="setBuyMode('max')">MAX</button>
         </div>
       </div>
 
       <div id="generators-list" class="gen-list"></div>
+
+      <div id="skills-panel" class="hidden">
+        <div class="card" style="margin-bottom:12px">
+          <div class="ach-summary mono">
+            <span>Verfügbare Stars: <strong id="skill-stars-avail" style="color:#fcd34d">0 ★</strong></span>
+            <span style="color:#a1a1aa">Bleiben nach jedem Release erhalten</span>
+          </div>
+        </div>
+        <div id="skills-list" class="ach-grid-full"></div>
+      </div>
 
       <div id="achievements-panel" class="hidden">
         <div class="card" style="margin-bottom:12px">

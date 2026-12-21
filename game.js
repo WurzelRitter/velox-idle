@@ -1,12 +1,12 @@
 const SAVE_KEY = 'veloxos_idle_save_v2';
 const OLD_SAVE_KEY = 'veloxos_idle_save_v1';
 const MILESTONES = [10, 25, 50, 100, 200, 500];
-const STAR_THRESHOLD = 10000000; // 10 M Commits im aktuellen Run als Basis
-const STAR_BONUS_PER_STAR = 0.03; // +3% pro Star (gedämpft gegen Runaway-Loops)
-const MAX_MIGRATED_STARS = 120; // Einmalige Migration für alte Spielstände
-const PENALTY_DURATION_MS = 120000; // 2 Minuten
-const PENALTY_STEP = 0.08; // -8% pro fehlgeschlagenem Hack
-const MIN_PENALTY_MULT = 0.25; // Deckel: mindestens 25% Output (nie negativ)
+const STAR_THRESHOLD = 10000000;
+const STAR_BONUS_PER_STAR = 0.03;
+const MAX_MIGRATED_STARS = 120;
+const PENALTY_DURATION_MS = 120000;
+const BASE_PENALTY_STEP = 0.08;
+const MIN_PENALTY_MULT = 0.25;
 
 const COMMIT_MSGS = [
   'git commit -m "fix"',
@@ -50,6 +50,13 @@ const UPGRADE_DEFS = [
   { id: 'u_ipv6', name: 'IPv6 Everywhere', desc: 'Alle Generatoren ×2.5', cost: 2500000, type: 'global', mult: 2.5 },
 ];
 
+const SKILL_DEFS = [
+  { id: 's_headstart', name: 'Headstart: Bash', desc: 'Startet nach jedem Release mit +5 Bash-Skripten pro Level.', maxLevel: 10, baseCost: 2, costStep: 2 },
+  { id: 's_firewall', name: 'Firewall-Hardening', desc: 'Jeder Hacker-Malus wirkt 1% schwächer pro Level.', maxLevel: 6, baseCost: 3, costStep: 3 },
+  { id: 's_discount', name: 'Schlanke Infra', desc: 'Senkt den Kostenanstieg der Generatoren leicht pro Level.', maxLevel: 4, baseCost: 8, costStep: 8 },
+  { id: 's_offline', name: 'Offline-Overclock', desc: 'Erhöht deinen Offline-Ertrag um +10% pro Level.', maxLevel: 5, baseCost: 4, costStep: 4 },
+];
+
 const ACHIEVEMENT_DEFS = [
   { id: 'a_first_commit', name: 'Hello World', desc: 'Erreiche 100 Lifetime-Commits.', check: s => s.lifetimeCommits >= 100 },
   { id: 'a_scripts_100', name: 'Shell-Meister', desc: 'Besitze 100 Bash-Skripte.', check: s => (s.generators.find(g => g.id === 'script')?.count || 0) >= 100 },
@@ -62,9 +69,41 @@ const ACHIEVEMENT_DEFS = [
 ];
 
 const HACK_SCENARIOS = [
-  { title: 'SSH Brute-Force', desc: 'Botnet hämmert auf Port 22. Schnell patchen!', clicks: 6, durationSec: 13 },
-  { title: 'Supply-Chain-Inject', desc: 'Verdächtiges Paket im Mirror erkannt.', clicks: 8, durationSec: 14 },
-  { title: 'Rogue Cronjob', desc: 'Fremder Root-Job will CPU abziehen.', clicks: 5, durationSec: 11 },
+  { type: 'click', title: 'SSH Brute-Force', desc: 'Botnet hämmert auf Port 22. Schnell patchen!', clicks: 6, durationSec: 13 },
+  { type: 'click', title: 'Supply-Chain-Inject', desc: 'Verdächtiges Paket im Mirror erkannt.', clicks: 8, durationSec: 14 },
+  {
+    type: 'choice',
+    title: 'Firewall-Alarm: Port 22',
+    desc: 'Unbekannte IPs fluten SSH. Welche Maßnahme hilft sofort?',
+    durationSec: 15,
+    options: [
+      { label: 'fail2ban aktivieren', ok: true },
+      { label: 'Port 22 für alle öffnen', ok: false },
+      { label: 'rm -rf /var/log/*', ok: false },
+    ],
+  },
+  {
+    type: 'choice',
+    title: 'Verdächtiger Cronjob',
+    desc: 'Ein fremder Job zieht alle 60s Daten ab. Was tun?',
+    durationSec: 15,
+    options: [
+      { label: 'crontab -e & entfernen', ok: true },
+      { label: 'chmod 777 /etc/shadow', ok: false },
+      { label: 'Swap deaktivieren', ok: false },
+    ],
+  },
+  {
+    type: 'choice',
+    title: 'Abgelaufenes TLS-Zertifikat',
+    desc: 'Dein Reverse-Proxy warnt. Womit erneuerst du es sauber?',
+    durationSec: 15,
+    options: [
+      { label: 'ACME / Certbot renew', ok: true },
+      { label: 'HTTPS komplett abschalten', ok: false },
+      { label: 'DNS-Cache löschen', ok: false },
+    ],
+  },
 ];
 
 let buyMode = 1;
@@ -75,9 +114,9 @@ let commitIdx = 0;
 let activeEvent = null;
 let pendingEvent = null;
 let nextEventAt = Date.now() + 45000;
-let activeHack = null; // { title, desc, clicksDone, clicksNeeded, endsAt, totalMs }
-let nextHackAt = Date.now() + 95000;
-let penalties = []; // Array von Timestamps (endsAt), max 6 aktiv
+let activeHack = null;
+let nextHackAt = Date.now() + 85000;
+let penalties = [];
 let modalMode = 'export';
 
 function playTone(freq, duration = 0.045, type = 'triangle', gainVal = 0.04) {
@@ -104,9 +143,28 @@ function toggleSound() {
   btn.classList.toggle('active', soundEnabled);
 }
 
+function shuffle(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function getSkillLevel(id) {
+  return (state && state.skills && state.skills[id]) ? state.skills[id] : 0;
+}
+
+function getSkillCost(def) {
+  return def.baseCost + getSkillLevel(def.id) * def.costStep;
+}
+
 function createFreshState(keepMeta = null) {
+  const skills = keepMeta && keepMeta.skills ? { ...keepMeta.skills } : {};
+  const headstartCount = (skills.s_headstart || 0) * 5;
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     commits: 0,
     runCommits: 0,
     lifetimeCommits: keepMeta ? keepMeta.lifetimeCommits : 0,
@@ -116,10 +174,16 @@ function createFreshState(keepMeta = null) {
     hacksDefended: keepMeta ? keepMeta.hacksDefended : 0,
     offlineReturns: keepMeta ? keepMeta.offlineReturns : 0,
     achievements: keepMeta ? [...keepMeta.achievements] : [],
+    skills,
     clickPower: 1,
     globalMult: 1,
     lastTick: Date.now(),
-    generators: GEN_DEFS.map(d => ({ ...d, count: 0, progress: 0, upMult: 1 })),
+    generators: GEN_DEFS.map(d => ({
+      ...d,
+      count: d.id === 'script' ? headstartCount : 0,
+      progress: 0,
+      upMult: 1,
+    })),
     upgrades: UPGRADE_DEFS.map(u => ({ ...u, bought: false })),
   };
 }
@@ -140,12 +204,14 @@ function getStarBonusPercent() { return Math.round(state.stars * STAR_BONUS_PER_
 function getStarMult() { return 1 + state.stars * STAR_BONUS_PER_STAR; }
 function getAchievementMult() { return 1 + state.achievements.length * 0.02; }
 function getEventMult() { return activeEvent && Date.now() < activeEvent.endsAt ? activeEvent.mult : 1; }
+function getCostGrowth() { return Math.max(1.10, 1.15 - getSkillLevel('s_discount') * 0.01); }
 
 function getPenaltyMult() {
   const now = Date.now();
   penalties = penalties.filter(t => t > now);
   if (!penalties.length) return 1;
-  return Math.max(MIN_PENALTY_MULT, 1 - penalties.length * PENALTY_STEP);
+  const perStackLoss = Math.max(0.01, BASE_PENALTY_STEP - getSkillLevel('s_firewall') * 0.01);
+  return Math.max(MIN_PENALTY_MULT, 1 - penalties.length * perStackLoss);
 }
 
 function getPendingStars() {
@@ -157,9 +223,33 @@ function getMilestoneMult(count) { return MILESTONES.reduce((m, x) => count >= x
 function getNextMilestone(count) { return MILESTONES.find(x => count < x) || null; }
 
 function getGenCost(gen, amount = 1) {
+  const growth = getCostGrowth();
   let total = 0;
-  for (let i = 0; i < amount; i++) total += Math.floor(gen.baseCost * Math.pow(1.15, gen.count + i));
+  for (let i = 0; i < amount; i++) total += Math.floor(gen.baseCost * Math.pow(growth, gen.count + i));
   return total;
+}
+
+function getMaxBuyInfo(gen) {
+  const growth = getCostGrowth();
+  let amount = 0;
+  let total = 0;
+  while (amount < 500) {
+    const nextCost = Math.floor(gen.baseCost * Math.pow(growth, gen.count + amount));
+    if (total + nextCost > state.commits) break;
+    total += nextCost;
+    amount += 1;
+  }
+  return { amount, total };
+}
+
+function getGenPurchaseInfo(gen) {
+  if (buyMode === 'max') {
+    const { amount, total } = getMaxBuyInfo(gen);
+    if (amount > 0) return { amount, cost: total, canBuy: true };
+    return { amount: 1, cost: getGenCost(gen, 1), canBuy: false };
+  }
+  const cost = getGenCost(gen, buyMode);
+  return { amount: buyMode, cost, canBuy: state.commits >= cost };
 }
 
 function getGenCps(gen) {
@@ -177,10 +267,13 @@ function getCurrentRank() {
 function setRightTab(tab) {
   rightTab = tab;
   document.getElementById('tab-infra').classList.toggle('active', tab === 'infra');
+  document.getElementById('tab-skills').classList.toggle('active', tab === 'skills');
   document.getElementById('tab-ach').classList.toggle('active', tab === 'ach');
   document.getElementById('buy-mode-group').classList.toggle('hidden', tab !== 'infra');
   document.getElementById('generators-list').classList.toggle('hidden', tab !== 'infra');
+  document.getElementById('skills-panel').classList.toggle('hidden', tab !== 'skills');
   document.getElementById('achievements-panel').classList.toggle('hidden', tab !== 'ach');
+  if (tab === 'skills') renderSkills();
   if (tab === 'ach') renderAchievements();
 }
 
@@ -223,11 +316,11 @@ function manualClick(e) {
 function buyGenerator(id) {
   const gen = state.generators.find(g => g.id === id);
   if (!gen) return;
-  const cost = getGenCost(gen, buyMode);
-  if (state.commits < cost) return;
+  const info = getGenPurchaseInfo(gen);
+  if (!info.canBuy) return;
   const prevMult = getMilestoneMult(gen.count);
-  state.commits -= cost;
-  gen.count += buyMode;
+  state.commits -= info.cost;
+  gen.count += info.amount;
   if (getMilestoneMult(gen.count) > prevMult) playTone(780, 0.14, 'triangle', 0.05);
   else playTone(520, 0.05, 'sine', 0.03);
   evaluateAchievements();
@@ -254,6 +347,28 @@ function buyUpgrade(id) {
   saveGame();
 }
 
+function buySkill(id) {
+  const def = SKILL_DEFS.find(s => s.id === id);
+  if (!def) return;
+  const lvl = getSkillLevel(id);
+  if (lvl >= def.maxLevel) return;
+  const cost = getSkillCost(def);
+  if (state.stars < cost) return;
+  state.stars -= cost;
+  state.skills[id] = lvl + 1;
+
+  if (id === 's_headstart') {
+    const scriptGen = state.generators.find(g => g.id === 'script');
+    if (scriptGen) scriptGen.count += 5;
+  }
+
+  playTone(760, 0.14, 'triangle', 0.05);
+  renderSkills();
+  renderGenerators();
+  updateUI();
+  saveGame();
+}
+
 function triggerEvent() {
   if (!pendingEvent) return;
   state.eventsTriggered += 1;
@@ -274,33 +389,46 @@ function triggerEvent() {
   saveGame();
 }
 
+function winHack() {
+  const reward = Math.max(50, getTotalCps() * 14);
+  state.commits += reward;
+  state.runCommits += reward;
+  state.lifetimeCommits += reward;
+  state.hacksDefended += 1;
+  activeHack = null;
+  nextHackAt = Date.now() + 105000;
+  document.getElementById('hack-banner').classList.add('hidden');
+  playTone(960, 0.18, 'triangle', 0.05);
+  evaluateAchievements();
+  updateUI();
+  saveGame();
+}
+
 function defendHack() {
-  if (!activeHack) return;
+  if (!activeHack || activeHack.type !== 'click') return;
   activeHack.clicksDone += 1;
   playTone(540 + activeHack.clicksDone * 45, 0.04, 'square', 0.025);
-
   if (activeHack.clicksDone >= activeHack.clicksNeeded) {
-    const reward = Math.max(50, getTotalCps() * 12);
-    state.commits += reward;
-    state.runCommits += reward;
-    state.lifetimeCommits += reward;
-    state.hacksDefended += 1;
-    activeHack = null;
-    nextHackAt = Date.now() + 110000;
-    document.getElementById('hack-banner').classList.add('hidden');
-    playTone(960, 0.18, 'triangle', 0.05);
-    evaluateAchievements();
-    updateUI();
-    saveGame();
+    winHack();
     return;
   }
   updateHackUI();
 }
 
+function pickHackChoice(idx) {
+  if (!activeHack || activeHack.type !== 'choice') return;
+  const opt = activeHack.options[idx];
+  if (opt && opt.ok) {
+    winHack();
+  } else {
+    failHack();
+  }
+}
+
 function failHack() {
   if (!activeHack) return;
   activeHack = null;
-  nextHackAt = Date.now() + 100000;
+  nextHackAt = Date.now() + 95000;
   document.getElementById('hack-banner').classList.add('hidden');
   if (penalties.length < 6) {
     penalties.push(Date.now() + PENALTY_DURATION_MS);
@@ -315,7 +443,9 @@ function updateHackUI() {
   const pct = Math.max(0, Math.min(100, (remMs / activeHack.totalMs) * 100));
   document.getElementById('hack-timer').textContent = `${(remMs / 1000).toFixed(1)}s`;
   document.getElementById('hack-bar-fill').style.width = `${pct}%`;
-  document.getElementById('hack-btn').textContent = `Patch (${activeHack.clicksDone}/${activeHack.clicksNeeded})`;
+  if (activeHack.type === 'click') {
+    document.getElementById('hack-btn').textContent = `Patch (${activeHack.clicksDone}/${activeHack.clicksNeeded})`;
+  }
 }
 
 function doPrestige() {
@@ -332,10 +462,12 @@ function doPrestige() {
     hacksDefended: state.hacksDefended,
     offlineReturns: state.offlineReturns,
     achievements: state.achievements,
+    skills: state.skills,
   });
   evaluateAchievements();
   renderUpgrades();
   renderGenerators();
+  renderSkills();
   renderAchievements();
   updateUI();
   saveGame();
@@ -343,7 +475,10 @@ function doPrestige() {
 
 function setBuyMode(mode) {
   buyMode = mode;
-  [1, 10, 25].forEach(m => document.getElementById(`mode-${m}`).classList.toggle('active', mode === m));
+  [1, 10, 25, 'max'].forEach(m => {
+    const el = document.getElementById(`mode-${m}`);
+    if (el) el.classList.toggle('active', mode === m);
+  });
   renderGenerators();
 }
 
@@ -406,6 +541,7 @@ async function submitSaveModal() {
     evaluateAchievements();
     renderUpgrades();
     renderGenerators();
+    renderSkills();
     renderAchievements();
     updateUI();
     status.style.color = '#34d399';
@@ -421,8 +557,7 @@ function renderGenerators() {
   const container = document.getElementById('generators-list');
   container.innerHTML = '';
   for (const gen of state.generators) {
-    const cost = getGenCost(gen, buyMode);
-    const canBuy = state.commits >= cost;
+    const info = getGenPurchaseInfo(gen);
     const nextM = getNextMilestone(gen.count);
     const prevM = [...MILESTONES].reverse().find(m => gen.count >= m) || 0;
     const mPct = nextM ? Math.min(100, ((gen.count - prevM) / (nextM - prevM)) * 100) : 100;
@@ -443,8 +578,8 @@ function renderGenerators() {
           </div>
           <p class="gen-desc">${gen.desc}</p>
         </div>
-        <button id="buy-${gen.id}" class="buy-btn mono ${canBuy ? 'ready' : ''}" onclick="buyGenerator('${gen.id}')">
-          +${buyMode} · ${formatNum(cost)}
+        <button id="buy-${gen.id}" class="buy-btn mono ${info.canBuy ? 'ready' : ''}" onclick="buyGenerator('${gen.id}')">
+          +${info.amount} · ${formatNum(info.cost)}
         </button>
       </div>
       <div class="bar-row">
@@ -482,6 +617,37 @@ function renderUpgrades() {
       <span class="mono" style="font-size:12px;font-weight:600;color:#34d399">${formatNum(up.cost)}</span>
     `;
     container.appendChild(btn);
+  }
+}
+
+function renderSkills() {
+  const container = document.getElementById('skills-list');
+  if (!container) return;
+  document.getElementById('skill-stars-avail').textContent = `${state.stars} ★`;
+  container.innerHTML = '';
+  for (const def of SKILL_DEFS) {
+    const lvl = getSkillLevel(def.id);
+    const isMax = lvl >= def.maxLevel;
+    const cost = getSkillCost(def);
+    const canBuy = !isMax && state.stars >= cost;
+    const card = document.createElement('div');
+    card.className = `skill-item ${isMax ? 'maxed' : ''}`;
+    card.innerHTML = `
+      <div>
+        <div class="ach-top">
+          <span>${def.name}</span>
+          <span class="mono" style="color:${isMax ? '#34d399' : '#fcd34d'}">Lvl ${lvl}/${def.maxLevel}</span>
+        </div>
+        <div class="ach-desc">${def.desc}</div>
+      </div>
+      <div class="skill-foot">
+        <span class="mono" style="font-size:11px;color:#a1a1aa">${isMax ? 'Maximum erreicht' : `Kosten: ${cost} ★`}</span>
+        <button class="buy-btn amber mono ${canBuy ? 'ready' : ''}" onclick="buySkill('${def.id}')" ${canBuy ? '' : 'disabled'}>
+          ${isMax ? 'MAX' : 'Verbessern'}
+        </button>
+      </div>
+    `;
+    container.appendChild(card);
   }
 }
 
@@ -525,6 +691,8 @@ function updateUI() {
   document.getElementById('stars-bonus').textContent = `(+${getStarBonusPercent()}%)`;
   document.title = `${formatNum(state.commits)} Commits · VeloxOS Idle`;
 
+  const skillTab = document.getElementById('skill-tab-count');
+  if (skillTab) skillTab.textContent = `${state.stars} ★`;
   const tabCount = document.getElementById('ach-tab-count');
   if (tabCount) tabCount.textContent = `${state.achievements.length}/${ACHIEVEMENT_DEFS.length}`;
 
@@ -559,7 +727,13 @@ function updateUI() {
     const bar = document.getElementById(`bar-${gen.id}`);
     if (bar) bar.style.width = `${Math.min(100, gen.progress * 100)}%`;
     const btn = document.getElementById(`buy-${gen.id}`);
-    if (btn) btn.classList.toggle('ready', state.commits >= getGenCost(gen, buyMode));
+    if (btn) {
+      const info = getGenPurchaseInfo(gen);
+      btn.classList.toggle('ready', info.canBuy);
+      if (buyMode === 'max') {
+        btn.textContent = `+${info.amount} · ${formatNum(info.cost)}`;
+      }
+    }
   }
   for (const up of state.upgrades) {
     if (up.bought) continue;
@@ -595,6 +769,7 @@ function loadGame() {
     fresh.hacksDefended = parsed.hacksDefended || 0;
     fresh.offlineReturns = parsed.offlineReturns || 0;
     fresh.achievements = Array.isArray(parsed.achievements) ? parsed.achievements : [];
+    fresh.skills = parsed.skills && typeof parsed.skills === 'object' ? { ...parsed.skills } : {};
     fresh.clickPower = parsed.clickPower || 1;
     fresh.globalMult = parsed.globalMult || 1;
     for (const g of fresh.generators) {
@@ -607,9 +782,10 @@ function loadGame() {
     }
     const now = Date.now();
     const cappedSec = Math.min(Math.max(0, (now - (parsed.lastTick || now)) / 1000), 86400);
+    const offlineMult = 1 + (fresh.skills.s_offline || 0) * 0.10;
     const cps = fresh.generators.reduce((s, g) => s + g.count * g.baseCps * g.upMult * getMilestoneMult(g.count) * fresh.globalMult * (1 + fresh.stars * STAR_BONUS_PER_STAR) * (1 + fresh.achievements.length * 0.02), 0);
     if (cappedSec > 10 && cps > 0) {
-      const gained = cps * cappedSec;
+      const gained = cps * cappedSec * offlineMult;
       fresh.commits += gained; fresh.runCommits += gained; fresh.lifetimeCommits += gained;
       fresh.offlineReturns += 1;
       setTimeout(() => {
@@ -623,13 +799,52 @@ function loadGame() {
 }
 
 function resetGame() {
-  if (!confirm('Spielstand wirklich komplett inklusive Stars & Achievements zurücksetzen?')) return;
+  if (!confirm('Spielstand wirklich komplett inklusive Stars, Skills & Achievements zurücksetzen?')) return;
   localStorage.removeItem(SAVE_KEY);
   localStorage.removeItem(OLD_SAVE_KEY);
   penalties = [];
   activeHack = null;
   state = createFreshState();
-  renderUpgrades(); renderGenerators(); renderAchievements(); updateUI();
+  renderUpgrades(); renderGenerators(); renderSkills(); renderAchievements(); updateUI();
+}
+
+function spawnHackEvent(now) {
+  const sc = HACK_SCENARIOS[Math.floor(Math.random() * HACK_SCENARIOS.length)];
+  const banner = document.getElementById('hack-banner');
+  const patchBtn = document.getElementById('hack-btn');
+  const choicesEl = document.getElementById('hack-choices');
+  document.getElementById('hack-title').textContent = sc.title;
+  document.getElementById('hack-desc').textContent = sc.desc;
+
+  if (sc.type === 'choice') {
+    const shuffled = shuffle(sc.options);
+    activeHack = {
+      type: 'choice',
+      options: shuffled,
+      totalMs: sc.durationSec * 1000,
+      endsAt: now + sc.durationSec * 1000,
+    };
+    patchBtn.classList.add('hidden');
+    choicesEl.classList.remove('hidden');
+    choicesEl.innerHTML = shuffled.map((opt, idx) =>
+      `<button class="hack-choice-btn mono" onclick="pickHackChoice(${idx})">${opt.label}</button>`
+    ).join('');
+  } else {
+    activeHack = {
+      type: 'click',
+      clicksDone: 0,
+      clicksNeeded: sc.clicks,
+      totalMs: sc.durationSec * 1000,
+      endsAt: now + sc.durationSec * 1000,
+    };
+    choicesEl.classList.add('hidden');
+    choicesEl.innerHTML = '';
+    patchBtn.classList.remove('hidden');
+  }
+
+  banner.classList.remove('hidden');
+  playTone(260, 0.16, 'sawtooth', 0.035);
+  updateHackUI();
 }
 
 setInterval(() => {
@@ -661,20 +876,7 @@ setInterval(() => {
   }
 
   if (!activeHack && now >= nextHackAt && state.lifetimeCommits >= 1000) {
-    const sc = HACK_SCENARIOS[Math.floor(Math.random() * HACK_SCENARIOS.length)];
-    activeHack = {
-      title: sc.title,
-      desc: sc.desc,
-      clicksDone: 0,
-      clicksNeeded: sc.clicks,
-      totalMs: sc.durationSec * 1000,
-      endsAt: now + sc.durationSec * 1000,
-    };
-    document.getElementById('hack-title').textContent = activeHack.title;
-    document.getElementById('hack-desc').textContent = activeHack.desc;
-    document.getElementById('hack-banner').classList.remove('hidden');
-    playTone(260, 0.16, 'sawtooth', 0.035);
-    updateHackUI();
+    spawnHackEvent(now);
   } else if (activeHack) {
     if (now >= activeHack.endsAt) {
       failHack();
@@ -689,4 +891,4 @@ setInterval(() => {
 
 setInterval(saveGame, 5000);
 evaluateAchievements();
-renderUpgrades(); renderGenerators(); renderAchievements(); updateUI();
+renderUpgrades(); renderGenerators(); renderSkills(); renderAchievements(); updateUI();
