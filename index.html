@@ -29,10 +29,10 @@
           <span id="stars-bonus" style="opacity:0.75">(+0%)</span>
         </div>
         <span id="save-indicator" class="save-ind mono">gespeichert</span>
-        <button class="btn mono" onclick="openSaveModal('export')">Export</button>
-        <button class="btn mono" onclick="openSaveModal('import')">Import</button>
-        <button id="sound-btn" class="btn mono active" onclick="toggleSound()">Sound: AN</button>
-        <button class="btn danger" onclick="resetGame()">Hard Reset</button>
+        <button class="btn mono" data-action="export-save">Export</button>
+        <button class="btn mono" data-action="import-save">Import</button>
+        <button id="sound-btn" class="btn mono active" data-action="toggle-sound">Sound: AN</button>
+        <button class="btn danger" data-action="hard-reset">Hard Reset</button>
       </div>
     </div>
   </header>
@@ -41,15 +41,15 @@
     <section class="col">
       <div class="card hero">
         <span class="eyebrow mono">Verfügbare Commits</span>
-        <div id="currency-display" class="big-num mono">0</div>
+        <div id="currency-display" class="big-num mono tabular">0</div>
 
         <div class="stat-row mono">
           <div class="pill-emerald">
             <span class="dot"></span>
-            <span id="cps-display">0</span> / Sek
+            <span id="cps-display" class="tabular">0</span> / Sek
           </div>
           <div class="pill-dark">
-            Gesamt: <span id="lifetime-display" style="color:#e4e4e7">0</span>
+            Gesamt: <span id="lifetime-display" class="tabular" style="color:#e4e4e7">0</span>
           </div>
           <div id="event-pill" class="pill-amber hidden">
             <span id="event-pill-text"></span>
@@ -59,9 +59,9 @@
           </div>
         </div>
 
-        <button id="commit-btn" class="commit-btn" onclick="manualClick(event)">
+        <button id="commit-btn" class="commit-btn" data-action="manual-click">
           <span id="commit-msg" class="commit-msg mono">git commit -m "fix"</span>
-          <span id="click-power-display" class="commit-sub mono">+1 Commit</span>
+          <span id="click-power-display" class="commit-sub mono tabular">+1 Commit</span>
         </button>
       </div>
 
@@ -70,14 +70,14 @@
           <div id="event-title" class="mono" style="font-weight:700;color:#fcd34d"></div>
           <div id="event-desc" style="color:#e4e4e7;margin-top:2px"></div>
         </div>
-        <button id="event-action" class="event-btn mono" onclick="triggerEvent()">Aktivieren</button>
+        <button id="event-action" class="event-btn mono" data-action="trigger-event">Aktivieren</button>
       </div>
 
       <div id="hack-banner" class="banner hack hidden">
         <div style="flex:1;min-width:0;width:100%">
           <div class="hack-head mono">
             <span id="hack-title" style="font-weight:700;color:#fca5a5"></span>
-            <span id="hack-timer" class="hack-timer"></span>
+            <span id="hack-timer" class="hack-timer tabular"></span>
           </div>
           <div id="hack-desc" style="color:#fecaca;margin-top:2px"></div>
           <div class="hack-bar-track">
@@ -85,7 +85,7 @@
           </div>
           <div id="hack-choices" class="hack-choices hidden"></div>
         </div>
-        <button id="hack-btn" class="hack-btn mono" onclick="defendHack()">Patch (0/5)</button>
+        <button id="hack-btn" class="hack-btn mono" data-action="defend-hack">Patch (0/5)</button>
       </div>
 
       <div id="offline-banner" class="banner offline hidden">
@@ -93,7 +93,7 @@
           <div class="mono" style="font-weight:700;color:#6ee7b7;margin-bottom:2px">Während du weg warst...</div>
           <div id="offline-text" class="mono" style="opacity:0.88"></div>
         </div>
-        <button class="btn" onclick="document.getElementById('offline-banner').classList.add('hidden')">×</button>
+        <button class="btn" data-action="dismiss-offline">×</button>
       </div>
 
       <div class="card prestige">
@@ -106,7 +106,7 @@
         </p>
         <div class="prestige-foot">
           <span class="mono" style="font-size:12px;color:#e4e4e7">Bereit: <strong id="pending-stars" style="color:#fcd34d">+0 ★</strong></span>
-          <button id="prestige-btn" class="buy-btn amber mono" onclick="doPrestige()" disabled>Release starten</button>
+          <button id="prestige-btn" class="buy-btn amber mono" data-action="do-prestige" disabled>Release starten</button>
         </div>
       </div>
 
@@ -121,20 +121,20 @@
     <section class="col">
       <div class="section-head">
         <div class="tab-group mono">
-          <button id="tab-infra" class="tab-btn active" onclick="setRightTab('infra')">Infrastruktur</button>
-          <button id="tab-skills" class="tab-btn" onclick="setRightTab('skills')">
+          <button id="tab-infra" class="tab-btn active" data-tab="infra">Infrastruktur</button>
+          <button id="tab-skills" class="tab-btn" data-tab="skills">
             Skilltree <span id="skill-tab-count" class="tab-badge amber">0 ★</span>
           </button>
-          <button id="tab-ach" class="tab-btn" onclick="setRightTab('ach')">
+          <button id="tab-ach" class="tab-btn" data-tab="ach">
             Achievements <span id="ach-tab-count" class="tab-badge">0/8</span>
           </button>
         </div>
 
         <div id="buy-mode-group" class="mode-group mono">
-          <button id="mode-1" class="mode-btn active" onclick="setBuyMode(1)">x1</button>
-          <button id="mode-10" class="mode-btn" onclick="setBuyMode(10)">x10</button>
-          <button id="mode-25" class="mode-btn" onclick="setBuyMode(25)">x25</button>
-          <button id="mode-max" class="mode-btn" onclick="setBuyMode('max')">MAX</button>
+          <button id="mode-1" class="mode-btn active" data-buy-mode="1">x1</button>
+          <button id="mode-10" class="mode-btn" data-buy-mode="10">x10</button>
+          <button id="mode-25" class="mode-btn" data-buy-mode="25">x25</button>
+          <button id="mode-max" class="mode-btn" data-buy-mode="max">MAX</button>
         </div>
       </div>
 
@@ -162,22 +162,24 @@
     </section>
   </main>
 
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
   <footer class="mono">
-    VeloxOS — Minimal, Fast, Yours. Fortschritt wird lokal im Browser gespeichert.
+    VeloxOS — Minimal, Fast, Yours. 100% lokal im Browser (keine Telemetrie, kein Tracking).
   </footer>
 
-  <div id="save-modal" class="modal-backdrop hidden" onclick="closeSaveModal(event)">
-    <div class="modal-card" onclick="event.stopPropagation()">
+  <div id="save-modal" class="modal-backdrop hidden" data-action="close-modal-backdrop">
+    <div class="modal-card">
       <div class="prestige-head">
         <span id="save-modal-title" class="prestige-title mono">Spielstand Export</span>
-        <button class="btn" onclick="closeSaveModal()">×</button>
+        <button class="btn" data-action="close-modal">×</button>
       </div>
       <p id="save-modal-desc" class="prestige-desc"></p>
       <textarea id="save-modal-area" class="save-area mono" spellcheck="false"></textarea>
       <div class="modal-foot">
         <span id="save-modal-status" class="mono" style="font-size:11px;color:#34d399"></span>
         <div style="display:flex;gap:8px">
-          <button id="save-modal-primary" class="buy-btn ready mono" onclick="submitSaveModal()">Kopieren</button>
+          <button id="save-modal-primary" class="buy-btn ready mono" data-action="submit-modal">Kopieren</button>
         </div>
       </div>
     </div>

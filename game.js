@@ -110,30 +110,133 @@ let buyMode = 1;
 let rightTab = 'infra';
 let soundEnabled = true;
 let audioCtx = null;
+let audioMaster = null;
 let commitIdx = 0;
 let activeEvent = null;
 let pendingEvent = null;
 let nextEventAt = Date.now() + 45000;
 let activeHack = null;
+let hackResolved = false;
 let nextHackAt = Date.now() + 85000;
 let penalties = [];
 let modalMode = 'export';
 
-function playTone(freq, duration = 0.045, type = 'triangle', gainVal = 0.04) {
-  if (!soundEnabled) return;
+function ensureAudio() {
+  if (!soundEnabled) return null;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  if (!audioCtx) {
+    audioCtx = new Ctx();
+    const comp = audioCtx.createDynamicsCompressor();
+    comp.threshold.value = -16;
+    comp.knee.value = 18;
+    comp.ratio.value = 6;
+    comp.connect(audioCtx.destination);
+    audioMaster = comp;
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+function playTone(freq, duration = 0.045, type = 'triangle', gainVal = 0.04, delaySec = 0) {
   try {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
+    const ctx = ensureAudio();
+    if (!ctx || !audioMaster) return;
+    const t0 = ctx.currentTime + delaySec;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
     osc.type = type;
-    osc.frequency.value = freq;
-    gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+    osc.frequency.setValueAtTime(freq, t0);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.linearRampToValueAtTime(gainVal, t0 + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
     osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + duration);
+    gain.connect(audioMaster);
+    osc.start(t0);
+    osc.stop(t0 + duration + 0.02);
   } catch {}
+}
+
+function playSfx(kind) {
+  if (!soundEnabled) return;
+  if (kind === 'click') {
+    playTone(320 + (commitIdx % 5) * 28, 0.024, 'sine', 0.022);
+  } else if (kind === 'buy') {
+    playTone(540, 0.055, 'triangle', 0.032);
+  } else if (kind === 'milestone') {
+    playTone(587, 0.14, 'triangle', 0.04, 0);
+    playTone(880, 0.18, 'triangle', 0.04, 0.06);
+  } else if (kind === 'hack-win') {
+    playTone(660, 0.12, 'triangle', 0.045, 0);
+    playTone(990, 0.18, 'sine', 0.045, 0.07);
+  } else if (kind === 'hack-fail') {
+    try {
+      const ctx = ensureAudio();
+      if (!ctx || !audioMaster) return;
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(165, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(68, ctx.currentTime + 0.28);
+      filter.type = 'lowpass';
+      filter.frequency.value = 320;
+      gain.gain.setValueAtTime(0.06, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.3);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioMaster);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.32);
+    } catch {}
+  } else if (kind === 'achievement') {
+    playTone(784, 0.12, 'triangle', 0.04, 0);
+    playTone(1046, 0.22, 'triangle', 0.045, 0.08);
+  }
+}
+
+function showToast(text, variant = '') {
+  const stack = document.getElementById('toast-stack');
+  if (!stack) return;
+  const el = document.createElement('div');
+  el.className = `toast mono ${variant}`.trim();
+  el.textContent = text;
+  stack.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.transition = 'opacity 0.25s ease';
+    setTimeout(() => el.remove(), 260);
+  }, 2600);
+}
+
+function pulseBanner(id, cls) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.remove('fx-success', 'fx-fail');
+  void el.offsetWidth;
+  el.classList.add(cls);
+  setTimeout(() => el.classList.remove(cls), 600);
+}
+
+function encodeSave(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function decodeSave(b64) {
+  const bin = atob(b64.trim());
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+function sanitizeNumber(val, fallback = 0, min = 0, max = Number.MAX_SAFE_INTEGER) {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;
+  return Math.min(max, Math.max(min, val));
 }
 
 function toggleSound() {
@@ -141,6 +244,7 @@ function toggleSound() {
   const btn = document.getElementById('sound-btn');
   btn.textContent = soundEnabled ? 'Sound: AN' : 'Sound: AUS';
   btn.classList.toggle('active', soundEnabled);
+  if (soundEnabled) playSfx('buy');
 }
 
 function shuffle(arr) {
@@ -283,10 +387,11 @@ function evaluateAchievements() {
     if (!state.achievements.includes(def.id) && def.check(state)) {
       state.achievements.push(def.id);
       unlockedNew = true;
+      showToast(`Achievement: ${def.name}`, 'amber');
     }
   }
   if (unlockedNew) {
-    playTone(920, 0.18, 'triangle', 0.05);
+    playSfx('achievement');
     renderAchievements();
   }
 }
@@ -296,16 +401,16 @@ function manualClick(e) {
   state.commits += gain;
   state.runCommits += gain;
   state.lifetimeCommits += gain;
-  playTone(420 + (commitIdx % 4) * 35, 0.035, 'square', 0.018);
+  playSfx('click');
 
   commitIdx = (commitIdx + 1) % COMMIT_MSGS.length;
   document.getElementById('commit-msg').textContent = COMMIT_MSGS[commitIdx];
 
   const el = document.createElement('div');
-  el.className = 'float-num mono';
+  el.className = 'float-num mono tabular';
   el.textContent = `+${formatNum(gain)}`;
-  el.style.left = `${e.clientX + (Math.random() * 20 - 10)}px`;
-  el.style.top = `${e.clientY - 12}px`;
+  el.style.left = `${(e?.clientX || 240) + (Math.random() * 20 - 10)}px`;
+  el.style.top = `${(e?.clientY || 240) - 12}px`;
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 750);
 
@@ -321,8 +426,12 @@ function buyGenerator(id) {
   const prevMult = getMilestoneMult(gen.count);
   state.commits -= info.cost;
   gen.count += info.amount;
-  if (getMilestoneMult(gen.count) > prevMult) playTone(780, 0.14, 'triangle', 0.05);
-  else playTone(520, 0.05, 'sine', 0.03);
+  if (getMilestoneMult(gen.count) > prevMult) {
+    playSfx('milestone');
+    showToast(`Meilenstein erreicht: ${gen.name} (×${getMilestoneMult(gen.count)})`, 'amber');
+  } else {
+    playSfx('buy');
+  }
   evaluateAchievements();
   renderGenerators();
   updateUI();
@@ -340,7 +449,8 @@ function buyUpgrade(id) {
     const g = state.generators.find(x => x.id === up.target);
     if (g) g.upMult *= up.mult;
   }
-  playTone(660, 0.12, 'triangle', 0.045);
+  playSfx('buy');
+  showToast(`Upgrade aktiv: ${up.name}`);
   renderUpgrades();
   renderGenerators();
   updateUI();
@@ -362,7 +472,8 @@ function buySkill(id) {
     if (scriptGen) scriptGen.count += 5;
   }
 
-  playTone(760, 0.14, 'triangle', 0.05);
+  playSfx('milestone');
+  showToast(`Skill verbessert: ${def.name} (Lvl ${lvl + 1})`, 'amber');
   renderSkills();
   renderGenerators();
   updateUI();
@@ -376,11 +487,14 @@ function triggerEvent() {
     state.commits += pendingEvent.bonus;
     state.runCommits += pendingEvent.bonus;
     state.lifetimeCommits += pendingEvent.bonus;
-    playTone(880, 0.16, 'triangle', 0.05);
+    playSfx('milestone');
+    showToast(`Hotfix-Bounty: +${formatNum(pendingEvent.bonus)} Commits`);
   } else {
     activeEvent = { kind: 'boost', mult: pendingEvent.mult, endsAt: Date.now() + pendingEvent.durationSec * 1000 };
-    playTone(620, 0.15, 'sawtooth', 0.03);
+    playSfx('buy');
+    showToast(`PR Merge Boost ×${pendingEvent.mult} aktiv`, 'amber');
   }
+  pulseBanner('event-banner', 'fx-success');
   pendingEvent = null;
   nextEventAt = Date.now() + 75000;
   document.getElementById('event-banner').classList.add('hidden');
@@ -390,6 +504,8 @@ function triggerEvent() {
 }
 
 function winHack() {
+  if (hackResolved) return;
+  hackResolved = true;
   const reward = Math.max(50, getTotalCps() * 14);
   state.commits += reward;
   state.runCommits += reward;
@@ -397,17 +513,19 @@ function winHack() {
   state.hacksDefended += 1;
   activeHack = null;
   nextHackAt = Date.now() + 105000;
+  pulseBanner('hack-banner', 'fx-success');
   document.getElementById('hack-banner').classList.add('hidden');
-  playTone(960, 0.18, 'triangle', 0.05);
+  playSfx('hack-win');
+  showToast(`Angriff abgewehrt! +${formatNum(reward)} Commits`);
   evaluateAchievements();
   updateUI();
   saveGame();
 }
 
 function defendHack() {
-  if (!activeHack || activeHack.type !== 'click') return;
+  if (!activeHack || activeHack.type !== 'click' || hackResolved) return;
   activeHack.clicksDone += 1;
-  playTone(540 + activeHack.clicksDone * 45, 0.04, 'square', 0.025);
+  playSfx('click');
   if (activeHack.clicksDone >= activeHack.clicksNeeded) {
     winHack();
     return;
@@ -416,24 +534,28 @@ function defendHack() {
 }
 
 function pickHackChoice(idx) {
-  if (!activeHack || activeHack.type !== 'choice') return;
+  if (!activeHack || activeHack.type !== 'choice' || hackResolved) return;
+  document.querySelectorAll('.hack-choice-btn').forEach(b => { b.disabled = true; });
   const opt = activeHack.options[idx];
   if (opt && opt.ok) {
     winHack();
   } else {
-    failHack();
+    failHack('Falsche Maßnahme!');
   }
 }
 
-function failHack() {
-  if (!activeHack) return;
+function failHack(reason = 'Zeit abgelaufen!') {
+  if (!activeHack || hackResolved) return;
+  hackResolved = true;
   activeHack = null;
   nextHackAt = Date.now() + 95000;
+  pulseBanner('hack-banner', 'fx-fail');
   document.getElementById('hack-banner').classList.add('hidden');
   if (penalties.length < 6) {
     penalties.push(Date.now() + PENALTY_DURATION_MS);
   }
-  playTone(190, 0.25, 'sawtooth', 0.045);
+  playSfx('hack-fail');
+  showToast(`Hack fehlgeschlagen: ${reason}`, 'danger');
   updateUI();
 }
 
@@ -464,6 +586,8 @@ function doPrestige() {
     achievements: state.achievements,
     skills: state.skills,
   });
+  playSfx('milestone');
+  showToast(`Release ${nextVer} veröffentlicht (+${pending} ★)`, 'amber');
   evaluateAchievements();
   renderUpgrades();
   renderGenerators();
@@ -495,8 +619,8 @@ function openSaveModal(mode) {
 
   if (mode === 'export') {
     title.textContent = 'Spielstand Export';
-    desc.textContent = 'Kopiere diesen Code, um deinen Fortschritt im Browser zu sichern oder zu übertragen.';
-    area.value = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+    desc.textContent = 'Kopiere diesen Code (lokal, ohne Server-Übertragung), um deinen Fortschritt zu sichern.';
+    area.value = encodeSave(state);
     area.readOnly = true;
     primary.textContent = 'Kopieren';
   } else {
@@ -509,8 +633,7 @@ function openSaveModal(mode) {
   modal.classList.remove('hidden');
 }
 
-function closeSaveModal(e) {
-  if (e && e.target !== e.currentTarget) return;
+function closeSaveModal() {
   document.getElementById('save-modal').classList.add('hidden');
 }
 
@@ -531,11 +654,12 @@ async function submitSaveModal() {
   }
 
   try {
-    const json = decodeURIComponent(escape(atob(area.value.trim())));
-    const parsed = JSON.parse(json);
+    const parsed = decodeSave(area.value);
     if (!parsed || typeof parsed.commits !== 'number' || !Array.isArray(parsed.generators)) {
       throw new Error('invalid');
     }
+    parsed.commits = sanitizeNumber(parsed.commits, 0, 0);
+    parsed.stars = Math.floor(sanitizeNumber(parsed.stars, 0, 0, 5000));
     localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
     state = loadGame();
     evaluateAchievements();
@@ -545,7 +669,7 @@ async function submitSaveModal() {
     renderAchievements();
     updateUI();
     status.style.color = '#34d399';
-    status.textContent = 'Spielstand importiert.';
+    status.textContent = 'Spielstand importiert & bereinigt.';
     setTimeout(() => closeSaveModal(), 600);
   } catch {
     status.style.color = '#f87171';
@@ -574,19 +698,19 @@ function renderGenerators() {
           </div>
           <div class="gen-name-row">
             <h3 class="gen-name">${gen.name}</h3>
-            <span class="gen-count mono">${gen.count}</span>
+            <span class="gen-count mono tabular">${gen.count}</span>
           </div>
           <p class="gen-desc">${gen.desc}</p>
         </div>
-        <button id="buy-${gen.id}" class="buy-btn mono ${info.canBuy ? 'ready' : ''}" onclick="buyGenerator('${gen.id}')">
+        <button id="buy-${gen.id}" class="buy-btn mono tabular ${info.canBuy ? 'ready' : ''}" data-buy-gen="${gen.id}">
           +${info.amount} · ${formatNum(info.cost)}
         </button>
       </div>
       <div class="bar-row">
         <div class="bar-track"><div id="bar-${gen.id}" class="bar-fill" style="width:${gen.progress * 100}%"></div></div>
-        <span class="bar-cps mono">${formatNum(getGenCps(gen))} / s</span>
+        <span class="bar-cps mono tabular">${formatNum(getGenCps(gen))} / s</span>
       </div>
-      <div class="mile-row mono">
+      <div class="mile-row mono tabular">
         <span>Meilenstein ${nextM ? `${gen.count}/${nextM} (×2)` : 'MAX'}</span>
         <div class="mile-track"><div class="mile-fill" style="width:${mPct}%"></div></div>
       </div>
@@ -608,13 +732,13 @@ function renderUpgrades() {
     const btn = document.createElement('button');
     btn.id = `up-${up.id}`;
     btn.className = `up-btn ${canBuy ? 'ready' : ''}`;
-    btn.onclick = () => buyUpgrade(up.id);
+    btn.dataset.buyUpgrade = up.id;
     btn.innerHTML = `
       <div>
         <div style="font-size:12px;font-weight:600;color:#e4e4e7">${up.name}</div>
         <div style="font-size:11px;color:#71717a">${up.desc}</div>
       </div>
-      <span class="mono" style="font-size:12px;font-weight:600;color:#34d399">${formatNum(up.cost)}</span>
+      <span class="mono tabular" style="font-size:12px;font-weight:600;color:#34d399">${formatNum(up.cost)}</span>
     `;
     container.appendChild(btn);
   }
@@ -636,13 +760,13 @@ function renderSkills() {
       <div>
         <div class="ach-top">
           <span>${def.name}</span>
-          <span class="mono" style="color:${isMax ? '#34d399' : '#fcd34d'}">Lvl ${lvl}/${def.maxLevel}</span>
+          <span class="mono tabular" style="color:${isMax ? '#34d399' : '#fcd34d'}">Lvl ${lvl}/${def.maxLevel}</span>
         </div>
         <div class="ach-desc">${def.desc}</div>
       </div>
       <div class="skill-foot">
         <span class="mono" style="font-size:11px;color:#a1a1aa">${isMax ? 'Maximum erreicht' : `Kosten: ${cost} ★`}</span>
-        <button class="buy-btn amber mono ${canBuy ? 'ready' : ''}" onclick="buySkill('${def.id}')" ${canBuy ? '' : 'disabled'}>
+        <button class="buy-btn amber mono ${canBuy ? 'ready' : ''}" data-buy-skill="${def.id}" ${canBuy ? '' : 'disabled'}>
           ${isMax ? 'MAX' : 'Verbessern'}
         </button>
       </div>
@@ -756,32 +880,41 @@ function loadGame() {
   try {
     const parsed = JSON.parse(raw);
     const fresh = createFreshState();
-    fresh.commits = parsed.commits || 0;
-    fresh.lifetimeCommits = parsed.lifetimeCommits || parsed.totalCommits || 0;
+    fresh.commits = sanitizeNumber(parsed.commits, 0, 0);
+    fresh.lifetimeCommits = sanitizeNumber(parsed.lifetimeCommits ?? parsed.totalCommits, 0, 0);
     fresh.runCommits = parsed.schemaVersion >= 3
-      ? (parsed.runCommits || 0)
+      ? sanitizeNumber(parsed.runCommits, 0, 0)
       : Math.min(fresh.commits, STAR_THRESHOLD * 2);
     fresh.stars = parsed.schemaVersion >= 3
-      ? (parsed.stars || 0)
-      : Math.min(parsed.stars || 0, MAX_MIGRATED_STARS);
-    fresh.releaseCount = parsed.releaseCount || 0;
-    fresh.eventsTriggered = parsed.eventsTriggered || 0;
-    fresh.hacksDefended = parsed.hacksDefended || 0;
-    fresh.offlineReturns = parsed.offlineReturns || 0;
-    fresh.achievements = Array.isArray(parsed.achievements) ? parsed.achievements : [];
-    fresh.skills = parsed.skills && typeof parsed.skills === 'object' ? { ...parsed.skills } : {};
-    fresh.clickPower = parsed.clickPower || 1;
-    fresh.globalMult = parsed.globalMult || 1;
+      ? Math.floor(sanitizeNumber(parsed.stars, 0, 0, 5000))
+      : Math.min(Math.floor(sanitizeNumber(parsed.stars, 0, 0)), MAX_MIGRATED_STARS);
+    fresh.releaseCount = Math.floor(sanitizeNumber(parsed.releaseCount, 0, 0, 10000));
+    fresh.eventsTriggered = Math.floor(sanitizeNumber(parsed.eventsTriggered, 0, 0));
+    fresh.hacksDefended = Math.floor(sanitizeNumber(parsed.hacksDefended, 0, 0));
+    fresh.offlineReturns = Math.floor(sanitizeNumber(parsed.offlineReturns, 0, 0));
+    fresh.achievements = Array.isArray(parsed.achievements) ? parsed.achievements.filter(x => typeof x === 'string') : [];
+    fresh.skills = {};
+    if (parsed.skills && typeof parsed.skills === 'object') {
+      for (const def of SKILL_DEFS) {
+        fresh.skills[def.id] = Math.floor(sanitizeNumber(parsed.skills[def.id], 0, 0, def.maxLevel));
+      }
+    }
+    fresh.clickPower = sanitizeNumber(parsed.clickPower, 1, 1, 1e12);
+    fresh.globalMult = sanitizeNumber(parsed.globalMult, 1, 1, 1e12);
     for (const g of fresh.generators) {
       const old = (parsed.generators || []).find(x => x.id === g.id);
-      if (old) { g.count = old.count || 0; g.progress = old.progress || 0; g.upMult = old.upMult || 1; }
+      if (old) {
+        g.count = Math.floor(sanitizeNumber(old.count, 0, 0, 1e9));
+        g.progress = sanitizeNumber(old.progress, 0, 0, 0.999);
+        g.upMult = sanitizeNumber(old.upMult, 1, 1, 1e9);
+      }
     }
     for (const u of fresh.upgrades) {
       const old = (parsed.upgrades || []).find(x => x.id === u.id);
       if (old && old.bought) u.bought = true;
     }
     const now = Date.now();
-    const cappedSec = Math.min(Math.max(0, (now - (parsed.lastTick || now)) / 1000), 86400);
+    const cappedSec = Math.min(Math.max(0, (now - sanitizeNumber(parsed.lastTick, now, 0, now)) / 1000), 86400);
     const offlineMult = 1 + (fresh.skills.s_offline || 0) * 0.10;
     const cps = fresh.generators.reduce((s, g) => s + g.count * g.baseCps * g.upMult * getMilestoneMult(g.count) * fresh.globalMult * (1 + fresh.stars * STAR_BONUS_PER_STAR) * (1 + fresh.achievements.length * 0.02), 0);
     if (cappedSec > 10 && cps > 0) {
@@ -804,8 +937,10 @@ function resetGame() {
   localStorage.removeItem(OLD_SAVE_KEY);
   penalties = [];
   activeHack = null;
+  hackResolved = false;
   state = createFreshState();
   renderUpgrades(); renderGenerators(); renderSkills(); renderAchievements(); updateUI();
+  showToast('Spielstand komplett zurückgesetzt.');
 }
 
 function spawnHackEvent(now) {
@@ -813,6 +948,7 @@ function spawnHackEvent(now) {
   const banner = document.getElementById('hack-banner');
   const patchBtn = document.getElementById('hack-btn');
   const choicesEl = document.getElementById('hack-choices');
+  hackResolved = false;
   document.getElementById('hack-title').textContent = sc.title;
   document.getElementById('hack-desc').textContent = sc.desc;
 
@@ -827,7 +963,7 @@ function spawnHackEvent(now) {
     patchBtn.classList.add('hidden');
     choicesEl.classList.remove('hidden');
     choicesEl.innerHTML = shuffled.map((opt, idx) =>
-      `<button class="hack-choice-btn mono" onclick="pickHackChoice(${idx})">${opt.label}</button>`
+      `<button class="hack-choice-btn mono" data-hack-choice="${idx}">${opt.label}</button>`
     ).join('');
   } else {
     activeHack = {
@@ -843,8 +979,48 @@ function spawnHackEvent(now) {
   }
 
   banner.classList.remove('hidden');
-  playTone(260, 0.16, 'sawtooth', 0.035);
+  playSfx('hack-fail');
   updateHackUI();
+}
+
+function bindEvents() {
+  document.addEventListener('click', e => {
+    const target = e.target.closest('button, [data-action]');
+    if (!target) return;
+
+    const action = target.dataset.action;
+    if (action === 'manual-click') return manualClick(e);
+    if (action === 'export-save') return openSaveModal('export');
+    if (action === 'import-save') return openSaveModal('import');
+    if (action === 'toggle-sound') return toggleSound();
+    if (action === 'hard-reset') return resetGame();
+    if (action === 'trigger-event') return triggerEvent();
+    if (action === 'defend-hack') return defendHack();
+    if (action === 'dismiss-offline') return document.getElementById('offline-banner').classList.add('hidden');
+    if (action === 'do-prestige') return doPrestige();
+    if (action === 'close-modal') return closeSaveModal();
+    if (action === 'close-modal-backdrop' && e.target === target) return closeSaveModal();
+    if (action === 'submit-modal') return submitSaveModal();
+
+    if (target.dataset.tab) return setRightTab(target.dataset.tab);
+    if (target.dataset.buyMode) {
+      const m = target.dataset.buyMode;
+      return setBuyMode(m === 'max' ? 'max' : Number(m));
+    }
+    if (target.dataset.buyGen) return buyGenerator(target.dataset.buyGen);
+    if (target.dataset.buyUpgrade) return buyUpgrade(target.dataset.buyUpgrade);
+    if (target.dataset.buySkill) return buySkill(target.dataset.buySkill);
+    if (target.dataset.hackChoice !== undefined) return pickHackChoice(Number(target.dataset.hackChoice));
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      state.lastTick = Date.now();
+      updateUI();
+    } else {
+      saveGame();
+    }
+  });
 }
 
 setInterval(() => {
@@ -879,7 +1055,7 @@ setInterval(() => {
     spawnHackEvent(now);
   } else if (activeHack) {
     if (now >= activeHack.endsAt) {
-      failHack();
+      failHack('Zeit abgelaufen!');
     } else {
       updateHackUI();
     }
@@ -890,5 +1066,6 @@ setInterval(() => {
 }, 50);
 
 setInterval(saveGame, 5000);
+bindEvents();
 evaluateAchievements();
 renderUpgrades(); renderGenerators(); renderSkills(); renderAchievements(); updateUI();
