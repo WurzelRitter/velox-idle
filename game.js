@@ -214,21 +214,21 @@ function shuffle(arr) {
   return copy;
 }
 
-function getSkillLevel(id) {
-  return (state && state.skills && state.skills[id]) ? state.skills[id] : 0;
+function getSkillLevel(id, sourceState = state) {
+  return (sourceState && sourceState.skills && sourceState.skills[id]) ? sourceState.skills[id] : 0;
 }
 
 function getSkillCost(def) {
   return def.baseCost + getSkillLevel(def.id) * def.costStep;
 }
 
-function getSkillEffectSum(effectType, target = null) {
+function getSkillEffectSum(effectType, target = null, sourceState = state) {
   let sum = 0;
   for (const def of defs.skills) {
     const eff = def.effect;
     if (!eff || eff.type !== effectType) continue;
     if (target && eff.target !== target) continue;
-    sum += getSkillLevel(def.id) * Number(eff.perLevel || 0);
+    sum += getSkillLevel(def.id, sourceState) * Number(eff.perLevel || 0);
   }
   return sum;
 }
@@ -944,15 +944,37 @@ function updateUI() {
 function saveGame() {
   if (!state) return;
   state.lastTick = Date.now();
-  localStorage.setItem(SAVE_KEY, JSON.stringify(state));
-  const ind = document.getElementById('save-indicator');
-  ind.style.opacity = '1';
-  setTimeout(() => { ind.style.opacity = '0'; }, 1200);
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ ...state, penalties }));
+    const ind = document.getElementById('save-indicator');
+    if (ind) {
+      ind.textContent = 'gespeichert';
+      ind.style.opacity = '1';
+      setTimeout(() => { ind.style.opacity = '0'; }, 1200);
+    }
+  } catch (err) {
+    console.warn('Spielstand konnte nicht gespeichert werden:', err);
+    const ind = document.getElementById('save-indicator');
+    if (ind) {
+      ind.textContent = 'Speichern fehlgeschlagen';
+      ind.style.opacity = '1';
+    }
+  }
 }
 
 function loadGame() {
-  const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(OLD_SAVE_KEY);
-  if (!raw) return createFreshState();
+  let raw;
+  try {
+    raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(OLD_SAVE_KEY);
+  } catch (err) {
+    console.warn('Lokaler Spielstand ist nicht lesbar:', err);
+    penalties = [];
+    return createFreshState();
+  }
+  if (!raw) {
+    penalties = [];
+    return createFreshState();
+  }
   try {
     const parsed = JSON.parse(raw);
     const fresh = createFreshState();
@@ -968,7 +990,10 @@ function loadGame() {
     fresh.eventsTriggered = Math.floor(sanitizeNumber(parsed.eventsTriggered, 0, 0));
     fresh.hacksDefended = Math.floor(sanitizeNumber(parsed.hacksDefended, 0, 0));
     fresh.offlineReturns = Math.floor(sanitizeNumber(parsed.offlineReturns, 0, 0));
-    fresh.achievements = Array.isArray(parsed.achievements) ? parsed.achievements.filter(x => typeof x === 'string') : [];
+    const knownAchievementIds = new Set(defs.achievements.map(def => def.id));
+    fresh.achievements = Array.isArray(parsed.achievements)
+      ? [...new Set(parsed.achievements.filter(id => typeof id === 'string' && knownAchievementIds.has(id)))]
+      : [];
     fresh.skills = parsed.skills && typeof parsed.skills === 'object' ? { ...parsed.skills } : {};
     fresh.clickPower = sanitizeNumber(parsed.clickPower, 1, 1, 1e12);
     fresh.globalMult = sanitizeNumber(parsed.globalMult, 1, 1, 1e12);
@@ -978,8 +1003,13 @@ function loadGame() {
     mergeStateWithDefs(fresh);
 
     const now = Date.now();
+    penalties = Array.isArray(parsed.penalties)
+      ? parsed.penalties
+          .filter(t => typeof t === 'number' && Number.isFinite(t) && t > now && t <= now + PENALTY_DURATION_MS)
+          .slice(0, 6)
+      : [];
     const cappedSec = Math.min(Math.max(0, (now - sanitizeNumber(parsed.lastTick, now, 0, now)) / 1000), 86400);
-    const offlineMult = 1 + getSkillEffectSum('offline_mult');
+    const offlineMult = 1 + getSkillEffectSum('offline_mult', null, fresh);
     const cps = fresh.generators.reduce((s, g) => s + g.count * g.baseCps * g.upMult * getMilestoneMult(g.count) * fresh.globalMult * (1 + fresh.stars * STAR_BONUS_PER_STAR) * (1 + fresh.achievements.length * 0.02), 0);
     if (cappedSec > 10 && cps > 0) {
       const gained = cps * cappedSec * offlineMult;
@@ -992,7 +1022,11 @@ function loadGame() {
     }
     fresh.lastTick = now;
     return fresh;
-  } catch { return createFreshState(); }
+  } catch (err) {
+    console.warn('Spielstand konnte nicht geladen werden:', err);
+    penalties = [];
+    return createFreshState();
+  }
 }
 
 function resetGame() {
