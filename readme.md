@@ -20,7 +20,8 @@ Syntax aller Skripte prüfen:
 node --check game.js core/*.js
 ```
 
-## Container bauen und starten:
+Container bauen und starten:
+
 ```bash
 docker compose up -d --build
 ```
