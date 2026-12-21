@@ -1,7 +1,9 @@
 const SAVE_KEY = 'veloxos_idle_save_v2';
 const OLD_SAVE_KEY = 'veloxos_idle_save_v1';
 const MILESTONES = [10, 25, 50, 100, 200, 500];
-const STAR_THRESHOLD = 100000;
+const STAR_THRESHOLD = 10000000; // 10 M Commits im aktuellen Run als Basis
+const STAR_BONUS_PER_STAR = 0.03; // +3% pro Star (gedämpft gegen Runaway-Loops)
+const MAX_MIGRATED_STARS = 120; // Einmalige Migration für alte Spielstände
 const PENALTY_DURATION_MS = 120000; // 2 Minuten
 const PENALTY_STEP = 0.08; // -8% pro fehlgeschlagenem Hack
 const MIN_PENALTY_MULT = 0.25; // Deckel: mindestens 25% Output (nie negativ)
@@ -104,6 +106,7 @@ function toggleSound() {
 
 function createFreshState(keepMeta = null) {
   return {
+    schemaVersion: 3,
     commits: 0,
     runCommits: 0,
     lifetimeCommits: keepMeta ? keepMeta.lifetimeCommits : 0,
@@ -133,7 +136,8 @@ function formatNum(n) {
 }
 
 function getVersionLabel(r) { return r === 0 ? 'v0.1' : r < 9 ? `v0.${r + 1}` : `v${r - 8}.0`; }
-function getStarMult() { return 1 + state.stars * 0.10; }
+function getStarBonusPercent() { return Math.round(state.stars * STAR_BONUS_PER_STAR * 100); }
+function getStarMult() { return 1 + state.stars * STAR_BONUS_PER_STAR; }
 function getAchievementMult() { return 1 + state.achievements.length * 0.02; }
 function getEventMult() { return activeEvent && Date.now() < activeEvent.endsAt ? activeEvent.mult : 1; }
 
@@ -144,7 +148,11 @@ function getPenaltyMult() {
   return Math.max(MIN_PENALTY_MULT, 1 - penalties.length * PENALTY_STEP);
 }
 
-function getPendingStars() { return Math.max(0, Math.floor(Math.sqrt(state.lifetimeCommits / STAR_THRESHOLD)) - state.stars); }
+function getPendingStars() {
+  if (state.runCommits < STAR_THRESHOLD) return 0;
+  return Math.max(0, Math.floor(Math.pow(state.runCommits / STAR_THRESHOLD, 0.45)));
+}
+
 function getMilestoneMult(count) { return MILESTONES.reduce((m, x) => count >= x ? m * 2 : m, 1); }
 function getNextMilestone(count) { return MILESTONES.find(x => count < x) || null; }
 
@@ -314,7 +322,8 @@ function doPrestige() {
   const pending = getPendingStars();
   if (pending <= 0) return;
   const nextVer = getVersionLabel(state.releaseCount + 1);
-  if (!confirm(`Neues Release ${nextVer} veröffentlichen? Du erhältst +${pending} ★ (+${pending * 10}%).`)) return;
+  const bonusPct = Math.round(pending * STAR_BONUS_PER_STAR * 100);
+  if (!confirm(`Neues Release ${nextVer} veröffentlichen? Du erhältst +${pending} ★ (+${bonusPct}%).`)) return;
   state = createFreshState({
     lifetimeCommits: state.lifetimeCommits,
     stars: state.stars + pending,
@@ -513,7 +522,7 @@ function updateUI() {
   document.getElementById('version-badge').textContent = getVersionLabel(state.releaseCount);
   document.getElementById('next-version-label').textContent = getVersionLabel(state.releaseCount + 1);
   document.getElementById('stars-count').textContent = state.stars;
-  document.getElementById('stars-bonus').textContent = `(+${state.stars * 10}%)`;
+  document.getElementById('stars-bonus').textContent = `(+${getStarBonusPercent()}%)`;
   document.title = `${formatNum(state.commits)} Commits · VeloxOS Idle`;
 
   const tabCount = document.getElementById('ach-tab-count');
@@ -574,9 +583,13 @@ function loadGame() {
     const parsed = JSON.parse(raw);
     const fresh = createFreshState();
     fresh.commits = parsed.commits || 0;
-    fresh.runCommits = parsed.runCommits || parsed.totalCommits || 0;
     fresh.lifetimeCommits = parsed.lifetimeCommits || parsed.totalCommits || 0;
-    fresh.stars = parsed.stars || 0;
+    fresh.runCommits = parsed.schemaVersion >= 3
+      ? (parsed.runCommits || 0)
+      : Math.min(fresh.commits, STAR_THRESHOLD * 2);
+    fresh.stars = parsed.schemaVersion >= 3
+      ? (parsed.stars || 0)
+      : Math.min(parsed.stars || 0, MAX_MIGRATED_STARS);
     fresh.releaseCount = parsed.releaseCount || 0;
     fresh.eventsTriggered = parsed.eventsTriggered || 0;
     fresh.hacksDefended = parsed.hacksDefended || 0;
@@ -594,7 +607,7 @@ function loadGame() {
     }
     const now = Date.now();
     const cappedSec = Math.min(Math.max(0, (now - (parsed.lastTick || now)) / 1000), 86400);
-    const cps = fresh.generators.reduce((s, g) => s + g.count * g.baseCps * g.upMult * getMilestoneMult(g.count) * fresh.globalMult * (1 + fresh.stars * 0.10) * (1 + fresh.achievements.length * 0.02), 0);
+    const cps = fresh.generators.reduce((s, g) => s + g.count * g.baseCps * g.upMult * getMilestoneMult(g.count) * fresh.globalMult * (1 + fresh.stars * STAR_BONUS_PER_STAR) * (1 + fresh.achievements.length * 0.02), 0);
     if (cappedSec > 10 && cps > 0) {
       const gained = cps * cappedSec;
       fresh.commits += gained; fresh.runCommits += gained; fresh.lifetimeCommits += gained;
