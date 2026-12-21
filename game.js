@@ -197,7 +197,6 @@ function validateImportPayload(parsed) {
     throw new Error('Ungültige Datenstruktur');
   }
 
-  const maxImportLength = 1000000;
   const numericFields = [
     'commits', 'lifetimeCommits', 'totalCommits', 'runCommits', 'stars',
     'releaseCount', 'eventsTriggered', 'hacksDefended', 'offlineReturns',
