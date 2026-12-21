@@ -22,9 +22,16 @@ function getPenaltyMult() {
   return Math.max(MIN_PENALTY_MULT, 1 - penalties.length * perStackLoss);
 }
 
+function getReleaseTierStars(releaseCount = 0) {
+  const nextStep = Math.max(1, (Number(releaseCount) || 0) + 1);
+  return Math.min(MAX_STARS_PER_RELEASE, nextStep);
+}
+
 function getPendingStars() {
-  if (state.runCommits < STAR_THRESHOLD) return 0;
-  return Math.max(0, Math.floor(Math.pow(state.runCommits / STAR_THRESHOLD, 0.45)));
+  if (!state || state.runCommits < STAR_THRESHOLD) return 0;
+  const baseStars = Math.max(0, Math.floor(Math.pow(state.runCommits / STAR_THRESHOLD, 0.45)));
+  const tierStars = getReleaseTierStars(state.releaseCount);
+  return Math.max(baseStars, tierStars);
 }
 
 function getMilestoneMult(count) { return MILESTONES.reduce((m, x) => count >= x ? m * 2 : m, 1); }
@@ -70,18 +77,4 @@ function getCurrentRank() {
   let rank = RANKS[0].name;
   for (const r of RANKS) if (state.lifetimeCommits >= r.min) rank = r.name;
   return rank;
-}
-
-
-function getStarsForLevelUp(currentLevel) {
-  const level = Math.max(1, Number(currentLevel) || 1);
-  return Math.min(MAX_STARS_PER_LEVEL_UP, level);
-}
-
-function getStarsForLevelRange(fromLevel, toLevel) {
-  let total = 0;
-  for (let lvl = fromLevel; lvl < toLevel; lvl++) {
-    total += getStarsForLevelUp(lvl);
-  }
-  return total;
 }
