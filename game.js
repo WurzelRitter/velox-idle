@@ -192,6 +192,88 @@ function decodeSave(b64) {
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 
+function validateImportPayload(parsed) {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Ungültige Datenstruktur');
+  }
+
+  const numericFields = [
+    'commits', 'lifetimeCommits', 'totalCommits', 'runCommits', 'stars',
+    'releaseCount', 'eventsTriggered', 'hacksDefended', 'offlineReturns',
+    'clickPower', 'globalMult', 'lastTick',
+  ];
+
+  if (typeof parsed.commits !== 'number' || !Number.isFinite(parsed.commits) || parsed.commits < 0) {
+    throw new Error('Ungültige Commit-Anzahl');
+  }
+  if (!Array.isArray(parsed.generators) || parsed.generators.length === 0 || parsed.generators.length > 100) {
+    throw new Error('Ungültige Generator-Daten');
+  }
+
+  for (const key of numericFields) {
+    if (parsed[key] !== undefined && (typeof parsed[key] !== 'number' || !Number.isFinite(parsed[key]))) {
+      throw new Error(`Ungültiger Zahlenwert: ${key}`);
+    }
+  }
+
+  const hasKnownGenerator = parsed.generators.some(gen =>
+    gen && typeof gen === 'object' && !Array.isArray(gen) &&
+    typeof gen.id === 'string' && defs.generators.some(def => def.id === gen.id)
+  );
+  const supportsLegacyOrder = parsed.generators.length === defs.generators.length;
+  if (!hasKnownGenerator && !supportsLegacyOrder) {
+    throw new Error('Keine bekannten Generatoren gefunden');
+  }
+
+  for (const gen of parsed.generators) {
+    if (!gen || typeof gen !== 'object' || Array.isArray(gen)) {
+      throw new Error('Ungültiger Generator-Eintrag');
+    }
+    if (gen.id !== undefined && typeof gen.id !== 'string') {
+      throw new Error('Ungültige Generator-ID');
+    }
+    for (const key of ['count', 'progress', 'upMult']) {
+      if (gen[key] !== undefined && (typeof gen[key] !== 'number' || !Number.isFinite(gen[key]) || gen[key] < 0)) {
+        throw new Error(`Ungültiger Generator-Wert: ${key}`);
+      }
+    }
+  }
+
+  if (parsed.skills !== undefined &&
+      (!parsed.skills || typeof parsed.skills !== 'object' || Array.isArray(parsed.skills))) {
+    throw new Error('Ungültige Skill-Daten');
+  }
+  if (parsed.skills) {
+    for (const value of Object.values(parsed.skills)) {
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+        throw new Error('Ungültiger Skill-Level');
+      }
+    }
+  }
+
+  if (parsed.upgrades !== undefined && !Array.isArray(parsed.upgrades)) {
+    throw new Error('Ungültige Upgrade-Daten');
+  }
+  if (parsed.upgrades && parsed.upgrades.some(up =>
+    !up || typeof up !== 'object' || Array.isArray(up) ||
+    (up.id !== undefined && typeof up.id !== 'string') ||
+    (up.bought !== undefined && typeof up.bought !== 'boolean')
+  )) {
+    throw new Error('Ungültiger Upgrade-Eintrag');
+  }
+
+  if (parsed.achievements !== undefined &&
+      (!Array.isArray(parsed.achievements) || parsed.achievements.some(id => typeof id !== 'string'))) {
+    throw new Error('Ungültige Achievement-Daten');
+  }
+  if (parsed.penalties !== undefined &&
+      (!Array.isArray(parsed.penalties) || parsed.penalties.length > 100)) {
+    throw new Error('Ungültige Malus-Daten');
+  }
+
+  return true;
+}
+
 function sanitizeNumber(val, fallback = 0, min = 0, max = Number.MAX_SAFE_INTEGER) {
   if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;
   return Math.min(max, Math.max(min, val));
@@ -736,16 +818,34 @@ async function submitSaveModal() {
     return;
   }
 
+  const previousState = state;
+  const previousPenalties = [...penalties];
+  let previousRaw = null;
+  let previousOldRaw = null;
+  let storageSnapshotTaken = false;
+
   try {
-    const parsed = decodeSave(area.value);
-    if (!parsed || typeof parsed.commits !== 'number' || !Array.isArray(parsed.generators)) {
-      throw new Error('invalid');
-    }
-    parsed.commits = sanitizeNumber(parsed.commits, 0, 0);
-    parsed.stars = Math.floor(sanitizeNumber(parsed.stars, 0, 0, 5000));
+    const encoded = area.value.trim();
+    if (!encoded || encoded.length > 1000000) throw new Error('Import zu groß oder leer');
+
+    const parsed = decodeSave(encoded);
+    validateImportPayload(parsed);
+
+    previousRaw = localStorage.getItem(SAVE_KEY);
+    previousOldRaw = localStorage.getItem(OLD_SAVE_KEY);
+    storageSnapshotTaken = true;
+
     localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
-    state = loadGame();
-    mergeStateWithDefs(state);
+    const importedState = loadGame();
+    if (!importedState || !Array.isArray(importedState.generators) || importedState.generators.length !== defs.generators.length) {
+      throw new Error('Spielstand konnte nicht normalisiert werden');
+    }
+    mergeStateWithDefs(importedState);
+
+    // Erst den bereinigten Stand speichern; den aktiven Spielstand erst danach austauschen.
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ ...importedState, penalties }));
+    state = importedState;
+
     evaluateAchievements();
     renderUpgrades();
     renderGenerators();
@@ -753,11 +853,24 @@ async function submitSaveModal() {
     renderAchievements();
     updateUI();
     status.style.color = '#34d399';
-    status.textContent = 'Spielstand importiert & bereinigt.';
+    status.textContent = 'Spielstand geprüft, bereinigt und importiert.';
     setTimeout(() => closeSaveModal(), 600);
-  } catch {
+  } catch (err) {
+    if (storageSnapshotTaken) {
+      try {
+        if (previousRaw === null) localStorage.removeItem(SAVE_KEY);
+        else localStorage.setItem(SAVE_KEY, previousRaw);
+        if (previousOldRaw === null) localStorage.removeItem(OLD_SAVE_KEY);
+        else localStorage.setItem(OLD_SAVE_KEY, previousOldRaw);
+      } catch (restoreErr) {
+        console.warn('Vorheriger Spielstand konnte nicht vollständig wiederhergestellt werden:', restoreErr);
+      }
+    }
+    state = previousState;
+    penalties = previousPenalties;
+    console.warn('Spielstand-Import abgelehnt:', err);
     status.style.color = '#f87171';
-    status.textContent = 'Ungültiger Spielstand-Code.';
+    status.textContent = 'Ungültiger oder nicht speicherbarer Spielstand. Dein bisheriger Fortschritt bleibt erhalten.';
   }
 }
 
