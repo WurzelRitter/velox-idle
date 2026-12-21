@@ -45,6 +45,17 @@ const UPGRADE_DEFS = [
   { id: 'u_ipv6', name: 'IPv6 Everywhere', desc: 'Alle Generatoren ×2.5', cost: 2500000, type: 'global', mult: 2.5 },
 ];
 
+const ACHIEVEMENT_DEFS = [
+  { id: 'a_first_commit', name: 'Hello World', desc: 'Erreiche 100 Lifetime-Commits.', check: s => s.lifetimeCommits >= 100 },
+  { id: 'a_scripts_100', name: 'Shell-Meister', desc: 'Besitze 100 Bash-Skripte.', check: s => (s.generators.find(g => g.id === 'script')?.count || 0) >= 100 },
+  { id: 'a_homelab', name: 'Homelab steht', desc: 'Besitze mindestens 1 Mini-Server (NUC).', check: s => (s.generators.find(g => g.id === 'nuc')?.count || 0) >= 1 },
+  { id: 'a_100k', name: 'Six Figures', desc: 'Erreiche 100 K Lifetime-Commits.', check: s => s.lifetimeCommits >= 100000 },
+  { id: 'a_prestige', name: 'Release Manager', desc: 'Veröffentliche dein erstes Major Release.', check: s => s.releaseCount >= 1 },
+  { id: 'a_event', name: 'Hotfix Hero', desc: 'Löse mindestens ein Event aus.', check: s => s.eventsTriggered >= 1 },
+  { id: 'a_offline', name: 'Unattended', desc: 'Kehre mit Offline-Fortschritt zurück.', check: s => s.offlineReturns >= 1 },
+  { id: 'a_10m', name: 'Infra-Legende', desc: 'Erreiche 10 M Lifetime-Commits.', check: s => s.lifetimeCommits >= 10000000 },
+];
+
 let buyMode = 1;
 let soundEnabled = true;
 let audioCtx = null;
@@ -52,6 +63,7 @@ let commitIdx = 0;
 let activeEvent = null;
 let pendingEvent = null;
 let nextEventAt = Date.now() + 45000;
+let modalMode = 'export';
 
 function playTone(freq, duration = 0.045, type = 'triangle', gainVal = 0.04) {
   if (!soundEnabled) return;
@@ -77,13 +89,16 @@ function toggleSound() {
   btn.classList.toggle('active', soundEnabled);
 }
 
-function createFreshState(keepPrestige = null) {
+function createFreshState(keepMeta = null) {
   return {
     commits: 0,
     runCommits: 0,
-    lifetimeCommits: keepPrestige ? keepPrestige.lifetimeCommits : 0,
-    stars: keepPrestige ? keepPrestige.stars : 0,
-    releaseCount: keepPrestige ? keepPrestige.releaseCount : 0,
+    lifetimeCommits: keepMeta ? keepMeta.lifetimeCommits : 0,
+    stars: keepMeta ? keepMeta.stars : 0,
+    releaseCount: keepMeta ? keepMeta.releaseCount : 0,
+    eventsTriggered: keepMeta ? keepMeta.eventsTriggered : 0,
+    offlineReturns: keepMeta ? keepMeta.offlineReturns : 0,
+    achievements: keepMeta ? [...keepMeta.achievements] : [],
     clickPower: 1,
     globalMult: 1,
     lastTick: Date.now(),
@@ -105,6 +120,7 @@ function formatNum(n) {
 
 function getVersionLabel(r) { return r === 0 ? 'v0.1' : r < 9 ? `v0.${r + 1}` : `v${r - 8}.0`; }
 function getStarMult() { return 1 + state.stars * 0.10; }
+function getAchievementMult() { return 1 + state.achievements.length * 0.02; }
 function getEventMult() { return activeEvent && Date.now() < activeEvent.endsAt ? activeEvent.mult : 1; }
 function getPendingStars() { return Math.max(0, Math.floor(Math.sqrt(state.lifetimeCommits / STAR_THRESHOLD)) - state.stars); }
 function getMilestoneMult(count) { return MILESTONES.reduce((m, x) => count >= x ? m * 2 : m, 1); }
@@ -117,7 +133,7 @@ function getGenCost(gen, amount = 1) {
 }
 
 function getGenCps(gen) {
-  return gen.count * gen.baseCps * gen.upMult * getMilestoneMult(gen.count) * state.globalMult * getStarMult() * getEventMult();
+  return gen.count * gen.baseCps * gen.upMult * getMilestoneMult(gen.count) * state.globalMult * getStarMult() * getAchievementMult() * getEventMult();
 }
 
 function getTotalCps() { return state.generators.reduce((s, g) => s + getGenCps(g), 0); }
@@ -128,8 +144,22 @@ function getCurrentRank() {
   return rank;
 }
 
+function evaluateAchievements() {
+  let unlockedNew = false;
+  for (const def of ACHIEVEMENT_DEFS) {
+    if (!state.achievements.includes(def.id) && def.check(state)) {
+      state.achievements.push(def.id);
+      unlockedNew = true;
+    }
+  }
+  if (unlockedNew) {
+    playTone(920, 0.18, 'triangle', 0.05);
+    renderAchievements();
+  }
+}
+
 function manualClick(e) {
-  const gain = state.clickPower * state.globalMult * getStarMult() * getEventMult();
+  const gain = state.clickPower * state.globalMult * getStarMult() * getAchievementMult() * getEventMult();
   state.commits += gain;
   state.runCommits += gain;
   state.lifetimeCommits += gain;
@@ -146,6 +176,7 @@ function manualClick(e) {
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 750);
 
+  evaluateAchievements();
   updateUI();
 }
 
@@ -159,6 +190,7 @@ function buyGenerator(id) {
   gen.count += buyMode;
   if (getMilestoneMult(gen.count) > prevMult) playTone(780, 0.14, 'triangle', 0.05);
   else playTone(520, 0.05, 'sine', 0.03);
+  evaluateAchievements();
   renderGenerators();
   updateUI();
   saveGame();
@@ -184,6 +216,7 @@ function buyUpgrade(id) {
 
 function triggerEvent() {
   if (!pendingEvent) return;
+  state.eventsTriggered += 1;
   if (pendingEvent.kind === 'bounty') {
     state.commits += pendingEvent.bonus;
     state.runCommits += pendingEvent.bonus;
@@ -196,6 +229,7 @@ function triggerEvent() {
   pendingEvent = null;
   nextEventAt = Date.now() + 75000;
   document.getElementById('event-banner').classList.add('hidden');
+  evaluateAchievements();
   updateUI();
   saveGame();
 }
@@ -205,9 +239,18 @@ function doPrestige() {
   if (pending <= 0) return;
   const nextVer = getVersionLabel(state.releaseCount + 1);
   if (!confirm(`Neues Release ${nextVer} veröffentlichen? Du erhältst +${pending} ★ (+${pending * 10}%).`)) return;
-  state = createFreshState({ lifetimeCommits: state.lifetimeCommits, stars: state.stars + pending, releaseCount: state.releaseCount + 1 });
+  state = createFreshState({
+    lifetimeCommits: state.lifetimeCommits,
+    stars: state.stars + pending,
+    releaseCount: state.releaseCount + 1,
+    eventsTriggered: state.eventsTriggered,
+    offlineReturns: state.offlineReturns,
+    achievements: state.achievements,
+  });
+  evaluateAchievements();
   renderUpgrades();
   renderGenerators();
+  renderAchievements();
   updateUI();
   saveGame();
 }
@@ -216,6 +259,76 @@ function setBuyMode(mode) {
   buyMode = mode;
   [1, 10, 25].forEach(m => document.getElementById(`mode-${m}`).classList.toggle('active', mode === m));
   renderGenerators();
+}
+
+function openSaveModal(mode) {
+  modalMode = mode;
+  const modal = document.getElementById('save-modal');
+  const title = document.getElementById('save-modal-title');
+  const desc = document.getElementById('save-modal-desc');
+  const area = document.getElementById('save-modal-area');
+  const status = document.getElementById('save-modal-status');
+  const primary = document.getElementById('save-modal-primary');
+  status.style.color = '#34d399';
+  status.textContent = '';
+
+  if (mode === 'export') {
+    title.textContent = 'Spielstand Export';
+    desc.textContent = 'Kopiere diesen Code, um deinen Fortschritt im Browser zu sichern oder zu übertragen.';
+    area.value = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+    area.readOnly = true;
+    primary.textContent = 'Kopieren';
+  } else {
+    title.textContent = 'Spielstand Import';
+    desc.textContent = 'Füge einen exportierten Code ein und überschreibe deinen aktuellen lokalen Spielstand.';
+    area.value = '';
+    area.readOnly = false;
+    primary.textContent = 'Importieren';
+  }
+  modal.classList.remove('hidden');
+}
+
+function closeSaveModal(e) {
+  if (e && e.target !== e.currentTarget) return;
+  document.getElementById('save-modal').classList.add('hidden');
+}
+
+async function submitSaveModal() {
+  const area = document.getElementById('save-modal-area');
+  const status = document.getElementById('save-modal-status');
+  if (modalMode === 'export') {
+    try {
+      await navigator.clipboard.writeText(area.value);
+      status.style.color = '#34d399';
+      status.textContent = 'In Zwischenablage kopiert.';
+    } catch {
+      area.select();
+      status.style.color = '#34d399';
+      status.textContent = 'Code markiert – mit Strg+C kopieren.';
+    }
+    return;
+  }
+
+  try {
+    const json = decodeURIComponent(escape(atob(area.value.trim())));
+    const parsed = JSON.parse(json);
+    if (!parsed || typeof parsed.commits !== 'number' || !Array.isArray(parsed.generators)) {
+      throw new Error('invalid');
+    }
+    localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
+    state = loadGame();
+    evaluateAchievements();
+    renderUpgrades();
+    renderGenerators();
+    renderAchievements();
+    updateUI();
+    status.style.color = '#34d399';
+    status.textContent = 'Spielstand importiert.';
+    setTimeout(() => closeSaveModal(), 600);
+  } catch {
+    status.style.color = '#f87171';
+    status.textContent = 'Ungültiger Spielstand-Code.';
+  }
 }
 
 function renderGenerators() {
@@ -286,12 +399,35 @@ function renderUpgrades() {
   }
 }
 
+function renderAchievements() {
+  const container = document.getElementById('achievements-list');
+  if (!container) return;
+  const unlocked = state.achievements.length;
+  const prog = document.getElementById('ach-progress');
+  if (prog) prog.textContent = `${unlocked} / ${ACHIEVEMENT_DEFS.length} (+${unlocked * 2}%)`;
+
+  container.innerHTML = '';
+  for (const def of ACHIEVEMENT_DEFS) {
+    const isUnlocked = state.achievements.includes(def.id);
+    const item = document.createElement('div');
+    item.className = `ach-item ${isUnlocked ? 'unlocked' : ''}`;
+    item.innerHTML = `
+      <div class="ach-top">
+        <span>${isUnlocked ? '✓' : '○'} ${def.name}</span>
+        <span class="mono" style="color:#fcd34d">+2%</span>
+      </div>
+      <div class="ach-desc">${def.desc}</div>
+    `;
+    container.appendChild(item);
+  }
+}
+
 function updateUI() {
   const totalCps = getTotalCps();
   document.getElementById('currency-display').textContent = formatNum(state.commits);
   document.getElementById('lifetime-display').textContent = formatNum(state.lifetimeCommits);
   document.getElementById('cps-display').textContent = formatNum(totalCps);
-  document.getElementById('click-power-display').textContent = `+${formatNum(state.clickPower * state.globalMult * getStarMult() * getEventMult())} Commit`;
+  document.getElementById('click-power-display').textContent = `+${formatNum(state.clickPower * state.globalMult * getStarMult() * getAchievementMult() * getEventMult())} Commit`;
   document.getElementById('rank-display').textContent = getCurrentRank();
   document.getElementById('version-badge').textContent = getVersionLabel(state.releaseCount);
   document.getElementById('next-version-label').textContent = getVersionLabel(state.releaseCount + 1);
@@ -347,6 +483,9 @@ function loadGame() {
     fresh.lifetimeCommits = parsed.lifetimeCommits || parsed.totalCommits || 0;
     fresh.stars = parsed.stars || 0;
     fresh.releaseCount = parsed.releaseCount || 0;
+    fresh.eventsTriggered = parsed.eventsTriggered || 0;
+    fresh.offlineReturns = parsed.offlineReturns || 0;
+    fresh.achievements = Array.isArray(parsed.achievements) ? parsed.achievements : [];
     fresh.clickPower = parsed.clickPower || 1;
     fresh.globalMult = parsed.globalMult || 1;
     for (const g of fresh.generators) {
@@ -359,10 +498,11 @@ function loadGame() {
     }
     const now = Date.now();
     const cappedSec = Math.min(Math.max(0, (now - (parsed.lastTick || now)) / 1000), 86400);
-    const cps = fresh.generators.reduce((s, g) => s + g.count * g.baseCps * g.upMult * getMilestoneMult(g.count) * fresh.globalMult * (1 + fresh.stars * 0.10), 0);
+    const cps = fresh.generators.reduce((s, g) => s + g.count * g.baseCps * g.upMult * getMilestoneMult(g.count) * fresh.globalMult * (1 + fresh.stars * 0.10) * (1 + fresh.achievements.length * 0.02), 0);
     if (cappedSec > 10 && cps > 0) {
       const gained = cps * cappedSec;
       fresh.commits += gained; fresh.runCommits += gained; fresh.lifetimeCommits += gained;
+      fresh.offlineReturns += 1;
       setTimeout(() => {
         document.getElementById('offline-banner').classList.remove('hidden');
         document.getElementById('offline-text').textContent = `Deine Infrastruktur lief ${Math.floor(cappedSec)}s weiter und hat +${formatNum(gained)} Commits erzeugt.`;
@@ -374,11 +514,11 @@ function loadGame() {
 }
 
 function resetGame() {
-  if (!confirm('Spielstand wirklich komplett inklusive Stars zurücksetzen?')) return;
+  if (!confirm('Spielstand wirklich komplett inklusive Stars & Achievements zurücksetzen?')) return;
   localStorage.removeItem(SAVE_KEY);
   localStorage.removeItem(OLD_SAVE_KEY);
   state = createFreshState();
-  renderUpgrades(); renderGenerators(); updateUI();
+  renderUpgrades(); renderGenerators(); renderAchievements(); updateUI();
 }
 
 setInterval(() => {
@@ -409,8 +549,10 @@ setInterval(() => {
     banner.classList.remove('hidden');
   }
 
+  evaluateAchievements();
   updateUI();
 }, 50);
 
 setInterval(saveGame, 5000);
-renderUpgrades(); renderGenerators(); updateUI();
+evaluateAchievements();
+renderUpgrades(); renderGenerators(); renderAchievements(); updateUI();

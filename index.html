@@ -29,6 +29,8 @@
           <span id="stars-bonus" style="opacity:0.75">(+0%)</span>
         </div>
         <span id="save-indicator" class="save-ind mono">gespeichert</span>
+        <button class="btn mono" onclick="openSaveModal('export')">Export</button>
+        <button class="btn mono" onclick="openSaveModal('import')">Import</button>
         <button id="sound-btn" class="btn mono active" onclick="toggleSound()">Sound: AN</button>
         <button class="btn danger" onclick="resetGame()">Hard Reset</button>
       </div>
@@ -96,6 +98,14 @@
         </div>
         <div id="upgrades-list" class="upgrades-list"></div>
       </div>
+
+      <div class="card">
+        <div class="section-head" style="padding:0;margin-bottom:10px">
+          <span class="eyebrow mono">Achievements</span>
+          <span id="ach-progress" class="mono" style="font-size:11px;color:#fcd34d">0 / 8 (+0%)</span>
+        </div>
+        <div id="achievements-list" class="ach-grid"></div>
+      </div>
     </section>
 
     <section class="col">
@@ -114,5 +124,22 @@
   <footer class="mono">
     VeloxOS — Minimal, Fast, Yours. Fortschritt wird lokal im Browser gespeichert.
   </footer>
+
+  <div id="save-modal" class="modal-backdrop hidden" onclick="closeSaveModal(event)">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="prestige-head">
+        <span id="save-modal-title" class="prestige-title mono">Spielstand Export</span>
+        <button class="btn" onclick="closeSaveModal()">×</button>
+      </div>
+      <p id="save-modal-desc" class="prestige-desc"></p>
+      <textarea id="save-modal-area" class="save-area mono" spellcheck="false"></textarea>
+      <div class="modal-foot">
+        <span id="save-modal-status" class="mono" style="font-size:11px;color:#34d399"></span>
+        <div style="display:flex;gap:8px">
+          <button id="save-modal-primary" class="buy-btn ready mono" onclick="submitSaveModal()">Kopieren</button>
+        </div>
+      </div>
+    </div>
+  </div>
 </body>
 </html>
