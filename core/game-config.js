@@ -3,11 +3,11 @@ const OLD_SAVE_KEY = 'veloxos_idle_save_v1';
 const MILESTONES = [10, 25, 50, 100, 200, 500];
 const STAR_THRESHOLD = 10000000;
 const STAR_BONUS_PER_STAR = 0.03;
+const MAX_STARS_PER_RELEASE = 5;
 const MAX_MIGRATED_STARS = 120;
 const PENALTY_DURATION_MS = 120000;
 const BASE_PENALTY_STEP = 0.08;
 const MIN_PENALTY_MULT = 0.25;
-const MAX_STARS_PER_LEVEL_UP = 5;
 
 const COMMIT_MSGS = [
   'git commit -m "fix"',
