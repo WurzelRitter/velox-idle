@@ -1,0 +1,11 @@
+[
+  { "id": "u_mech", "name": "Mechanische Tastatur", "desc": "Klick-Kraft ×2", "cost": 50, "type": "click", "mult": 2 },
+  { "id": "u_tmux", "name": "tmux Sessions", "desc": "Bash-Skripte ×2", "cost": 220, "type": "gen", "target": "script", "mult": 2 },
+  { "id": "u_nvim", "name": "Neovim Config", "desc": "Klick-Kraft ×3", "cost": 600, "type": "click", "mult": 3 },
+  { "id": "u_compose", "name": "Docker Compose Stacks", "desc": "Docker-Container ×2", "cost": 2400, "type": "gen", "target": "container", "mult": 2 },
+  { "id": "u_btrfs", "name": "Btrfs Snapshots", "desc": "Alle Generatoren ×1.5", "cost": 8000, "type": "global", "mult": 1.5 },
+  { "id": "u_ansible", "name": "Ansible Playbooks", "desc": "Alle Generatoren ×2", "cost": 45000, "type": "global", "mult": 2 },
+  { "id": "u_zdt", "name": "Zero-Downtime Deploys", "desc": "CI/CD Pipelines ×2.5", "cost": 120000, "type": "gen", "target": "pipeline", "mult": 2.5 },
+  { "id": "u_san", "name": "Fibre Channel SAN", "desc": "Alle Generatoren ×2", "cost": 400000, "type": "global", "mult": 2 },
+  { "id": "u_ipv6", "name": "IPv6 Everywhere", "desc": "Alle Generatoren ×2.5", "cost": 2500000, "type": "global", "mult": 2.5 }
+]

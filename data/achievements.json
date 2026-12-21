@@ -1,0 +1,10 @@
+[
+  { "id": "a_first_commit", "name": "Hello World", "desc": "Erreiche 100 Lifetime-Commits.", "rule": { "metric": "lifetimeCommits", "op": ">=", "value": 100 } },
+  { "id": "a_scripts_100", "name": "Shell-Meister", "desc": "Besitze 100 Bash-Skripte.", "rule": { "metric": "genCount", "target": "script", "op": ">=", "value": 100 } },
+  { "id": "a_homelab", "name": "Homelab steht", "desc": "Besitze mindestens 1 Mini-Server (NUC).", "rule": { "metric": "genCount", "target": "nuc", "op": ">=", "value": 1 } },
+  { "id": "a_100k", "name": "Six Figures", "desc": "Erreiche 100 K Lifetime-Commits.", "rule": { "metric": "lifetimeCommits", "op": ">=", "value": 100000 } },
+  { "id": "a_prestige", "name": "Release Manager", "desc": "Veröffentliche dein erstes Major Release.", "rule": { "metric": "releaseCount", "op": ">=", "value": 1 } },
+  { "id": "a_event", "name": "Hotfix Hero", "desc": "Löse mindestens ein Event aus.", "rule": { "metric": "eventsTriggered", "op": ">=", "value": 1 } },
+  { "id": "a_hack_defend", "name": "Blue Team", "desc": "Wehre erfolgreich ein Hacker-Event ab.", "rule": { "metric": "hacksDefended", "op": ">=", "value": 1 } },
+  { "id": "a_10m", "name": "Infra-Legende", "desc": "Erreiche 10 M Lifetime-Commits.", "rule": { "metric": "lifetimeCommits", "op": ">=", "value": 10000000 } }
+]

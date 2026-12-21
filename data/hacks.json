@@ -1,0 +1,37 @@
+[
+  { "type": "click", "title": "SSH Brute-Force", "desc": "Botnet hämmert auf Port 22. Schnell patchen!", "clicks": 6, "durationSec": 13 },
+  { "type": "click", "title": "Supply-Chain-Inject", "desc": "Verdächtiges Paket im Mirror erkannt.", "clicks": 8, "durationSec": 14 },
+  {
+    "type": "choice",
+    "title": "Firewall-Alarm: Port 22",
+    "desc": "Unbekannte IPs fluten SSH. Welche Maßnahme hilft sofort?",
+    "durationSec": 15,
+    "options": [
+      { "label": "fail2ban aktivieren", "ok": true },
+      { "label": "Port 22 für alle öffnen", "ok": false },
+      { "label": "rm -rf /var/log/*", "ok": false }
+    ]
+  },
+  {
+    "type": "choice",
+    "title": "Verdächtiger Cronjob",
+    "desc": "Ein fremder Job zieht alle 60s Daten ab. Was tun?",
+    "durationSec": 15,
+    "options": [
+      { "label": "crontab -e & entfernen", "ok": true },
+      { "label": "chmod 777 /etc/shadow", "ok": false },
+      { "label": "Swap deaktivieren", "ok": false }
+    ]
+  },
+  {
+    "type": "choice",
+    "title": "Abgelaufenes TLS-Zertifikat",
+    "desc": "Dein Reverse-Proxy warnt. Womit erneuerst du es sauber?",
+    "durationSec": 15,
+    "options": [
+      { "label": "ACME / Certbot renew", "ok": true },
+      { "label": "HTTPS komplett abschalten", "ok": false },
+      { "label": "DNS-Cache löschen", "ok": false }
+    ]
+  }
+]
