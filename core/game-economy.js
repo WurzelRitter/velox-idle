@@ -72,3 +72,16 @@ function getCurrentRank() {
   return rank;
 }
 
+
+function getStarsForLevelUp(currentLevel) {
+  const level = Math.max(1, Number(currentLevel) || 1);
+  return Math.min(MAX_STARS_PER_LEVEL_UP, level);
+}
+
+function getStarsForLevelRange(fromLevel, toLevel) {
+  let total = 0;
+  for (let lvl = fromLevel; lvl < toLevel; lvl++) {
+    total += getStarsForLevelUp(lvl);
+  }
+  return total;
+}
