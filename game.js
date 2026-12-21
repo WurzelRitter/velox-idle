@@ -1110,7 +1110,8 @@ function restoreRuntimeState(runtime, now = Date.now()) {
     if (!activeHack.options.length) activeHack = null;
   } else activeHack = null;
 
-  hackResolved = Boolean(runtime?.hackResolved);
+  hackResolved = activeHack ? false : Boolean(runtime?.hackResolved);
+  if (activeEvent) pendingEvent = null;
   nextHackAt = validTime(runtime?.nextHackAt, now + 85000);
 }
 
@@ -1257,6 +1258,8 @@ function resetGame() {
       hackResolved = false;
       nextEventAt = Date.now() + 45000;
       nextHackAt = Date.now() + 85000;
+      document.getElementById('event-banner').classList.add('hidden');
+      document.getElementById('hack-banner').classList.add('hidden');
       state = createFreshState();
       renderUpgrades(); renderGenerators(); renderSkills(); renderAchievements(); updateUI();
       showToast('Spielstand komplett zurückgesetzt.', 'danger');
