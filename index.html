@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VeloxOS Idle — Build Your Infra</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap');
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #09090b;
+      color: #f4f4f5;
+      user-select: none;
+    }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* Schwebende +X Animation beim Klicken */
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(-55px) scale(1.15); }
+    }
+    .float-num {
+      position: fixed;
+      pointer-events: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      color: #34d399;
+      animation: floatUp 0.75s ease-out forwards;
+      z-index: 50;
+    }
+
+    /* Dezenter Puls beim Klick-Button */
+    .commit-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Feiner Glow für aktive Progress-Bars */
+    .progress-glow {
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.35);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400 font-mono font-bold text-sm">
+          V_
+        </div>
+        <div>
+          <h1 class="text-sm font-semibold tracking-tight text-zinc-100">VeloxOS <span class="text-emerald-400 font-mono">IDLE</span></h1>
+          <p class="text-[11px] text-zinc-500 font-mono">idle.veloxos.org</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-4 text-xs">
+        <div id="save-indicator" class="text-zinc-500 font-mono opacity-0 transition-opacity duration-300">
+          gespeichert
+        </div>
+        <button onclick="resetGame()" class="px-2.5 py-1.5 rounded-md border border-zinc-800 text-zinc-400 hover:text-red-400 hover:border-red-500/40 transition-colors">
+          Reset
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-5xl w-full mx-auto px-4 py-6 grid grid-cols-1 md:grid-cols-12 gap-6 flex-1">
+
+    <!-- Linke Spalte: Stats & Haupt-Button -->
+    <section class="md:col-span-5 flex flex-col gap-4">
+      <div class="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6 flex flex-col items-center text-center shadow-lg">
+        <span class="text-xs uppercase tracking-widest text-zinc-500 font-mono mb-1">Verfügbare Commits</span>
+        <div id="currency-display" class="text-4xl font-bold font-mono text-zinc-50 tracking-tight">0</div>
+        <div class="mt-2 flex items-center gap-1.5 text-xs font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="cps-display">0.0</span> / Sek
+        </div>
+
+        <!-- Haupt-Klick-Button -->
+        <button
+          id="commit-btn"
+          onclick="manualClick(event)"
+          class="commit-btn mt-8 w-full py-5 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-zinc-950 font-bold text-lg shadow-lg shadow-emerald-950/50 transition-all cursor-pointer flex flex-col items-center justify-center gap-1"
+        >
+          <span>git commit -m "fix"</span>
+          <span id="click-power-display" class="text-xs font-mono font-semibold opacity-80">+1 Commit</span>
+        </button>
+      </div>
+
+      <!-- Offline-Info / Log -->
+      <div id="offline-banner" class="hidden rounded-xl border border-emerald-500/30 bg-emerald-950/30 p-4 text-xs text-emerald-200 flex items-start justify-between gap-2">
+        <div>
+          <p class="font-semibold text-emerald-400 mb-0.5">Während du weg warst...</p>
+          <p id="offline-text" class="font-mono text-emerald-100/80"></p>
+        </div>
+        <button onclick="document.getElementById('offline-banner').classList.add('hidden')" class="text-emerald-400 hover:text-emerald-200">×</button>
+      </div>
+
+      <!-- Upgrades-Box -->
+      <div class="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-4">
+        <h2 class="text-xs uppercase tracking-widest text-zinc-400 font-mono mb-3">Upgrades</h2>
+        <div id="upgrades-list" class="flex flex-col gap-2"></div>
+      </div>
+    </section>
+
+    <!-- Rechte Spalte: Infrastruktur / Generatoren -->
+    <section class="md:col-span-7 flex flex-col gap-3">
+      <div class="flex items-center justify-between px-1">
+        <h2 class="text-xs uppercase tracking-widest text-zinc-400 font-mono">Infrastruktur</h2>
+        <div class="flex gap-1 bg-zinc-900 border border-zinc-800 rounded-lg p-0.5 text-[11px] font-mono">
+          <button onclick="setBuyMode(1)" id="mode-1" class="px-2 py-0.5 rounded bg-zinc-800 text-zinc-100">x1</button>
+          <button onclick="setBuyMode(10)" id="mode-10" class="px-2 py-0.5 rounded text-zinc-400 hover:text-zinc-200">x10</button>
+        </div>
+      </div>
+
+      <div id="generators-list" class="flex flex-col gap-3"></div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-zinc-900 py-4 text-center text-[11px] text-zinc-600 font-mono">
+    VeloxOS — Minimal, Fast, Yours. Fortschritt wird lokal im Browser gespeichert.
+  </footer>
+
+  <script>
+    const SAVE_KEY = 'veloxos_idle_save_v1';
+
+    let buyMode = 1;
+
+    const DEFAULT_STATE = () => ({
+      commits: 0,
+      totalCommits: 0,
+      clickPower: 1,
+      globalMult: 1,
+      lastTick: Date.now(),
+      generators: [
+        { id: 'script',    name: 'Shell-Skript',       desc: 'Automatisiert nervige Routineklicks.',       count: 0, baseCost: 15,     baseCps: 0.5,   progress: 0, cycleSec: 1.0 },
+        { id: 'container', name: 'Docker-Container',   desc: 'Läuft isoliert und frisst kaum RAM.',        count: 0, baseCost: 120,    baseCps: 4,     progress: 0, cycleSec: 1.6 },
+        { id: 'pipeline',  name: 'CI/CD Pipeline',     desc: 'Baut und deployed ISOs im Schlaf.',          count: 0, baseCost: 1100,   baseCps: 28,    progress: 0, cycleSec: 2.5 },
+        { id: 'mirror',    name: 'EU Mirror-Server',   desc: 'Liefert Pakete mit 10 Gbit/s aus.',          count: 0, baseCost: 12000,  baseCps: 180,   progress: 0, cycleSec: 3.5 },
+        { id: 'cluster',   name: 'Proxmox HA-Cluster', desc: 'Redundanz auf Enterprise-Niveau.',           count: 0, baseCost: 140000, baseCps: 1150,  progress: 0, cycleSec: 5.0 },
+        { id: 'kernel',    name: 'Kernel-Maintainer',  desc: 'Sendet Patches direkt nach Upstream.',       count: 0, baseCost: 1800000,baseCps: 8500,  progress: 0, cycleSec: 7.5 },
+      ],
+      upgrades: [
+        { id: 'u_mech',    name: 'Mechanische Tastatur', desc: 'Klick-Kraft ×2',             cost: 50,     bought: false, type: 'click', mult: 2 },
+        { id: 'u_nvim',    name: 'Neovim Config',        desc: 'Klick-Kraft ×3',             cost: 450,    bought: false, type: 'click', mult: 3 },
+        { id: 'u_btrfs',   name: 'Btrfs Snapshots',      desc: 'Alle Generatoren ×1.5',      cost: 2500,   bought: false, type: 'global', mult: 1.5 },
+        { id: 'u_ansible', name: 'Ansible Playbooks',    desc: 'Alle Generatoren ×2',        cost: 25000,  bought: false, type: 'global', mult: 2 },
+        { id: 'u_fiber',   name: 'Fibre Channel SAN',    desc: 'Alle Generatoren ×2.5',      cost: 250000, bought: false, type: 'global', mult: 2.5 },
+      ]
+    });
+
+    let state = loadGame();
+
+    function formatNum(n) {
+      if (n < 1000) return Math.floor(n).toLocaleString('de-DE');
+      const units = ['K', 'M', 'B', 'T', 'Qa', 'Qi'];
+      let i = -1;
+      let val = n;
+      while (val >= 1000 && i < units.length - 1) {
+        val /= 1000;
+        i++;
+      }
+      return val.toFixed(val < 10 ? 2 : 1).replace('.', ',') + ' ' + units[i];
+    }
+
+    function getGenCost(gen, amount = 1) {
+      let total = 0;
+      for (let i = 0; i < amount; i++) {
+        total += Math.floor(gen.baseCost * Math.pow(1.15, gen.count + i));
+      }
+      return total;
+    }
+
+    function getGenCps(gen) {
+      return gen.count * gen.baseCps * state.globalMult;
+    }
+
+    function getTotalCps() {
+      return state.generators.reduce((sum, g) => sum + getGenCps(g), 0);
+    }
+
+    function manualClick(e) {
+      const gain = state.clickPower * state.globalMult;
+      state.commits += gain;
+      state.totalCommits += gain;
+
+      // Floating +X Text
+      const el = document.createElement('div');
+      el.className = 'float-num';
+      el.textContent = `+${formatNum(gain)}`;
+      el.style.left = `${e.clientX + (Math.random() * 20 - 10)}px`;
+      el.style.top = `${e.clientY - 12}px`;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 750);
+
+      updateUI();
+    }
+
+    function buyGenerator(id) {
+      const gen = state.generators.find(g => g.id === id);
+      if (!gen) return;
+      const cost = getGenCost(gen, buyMode);
+      if (state.commits < cost) return;
+      state.commits -= cost;
+      gen.count += buyMode;
+      renderGenerators();
+      updateUI();
+      saveGame();
+    }
+
+    function buyUpgrade(id) {
+      const up = state.upgrades.find(u => u.id === id);
+      if (!up || up.bought || state.commits < up.cost) return;
+      state.commits -= up.cost;
+      up.bought = true;
+      if (up.type === 'click') state.clickPower *= up.mult;
+      if (up.type === 'global') state.globalMult *= up.mult;
+      renderUpgrades();
+      renderGenerators();
+      updateUI();
+      saveGame();
+    }
+
+    function setBuyMode(mode) {
+      buyMode = mode;
+      document.getElementById('mode-1').className = mode === 1 ? 'px-2 py-0.5 rounded bg-zinc-800 text-zinc-100' : 'px-2 py-0.5 rounded text-zinc-400 hover:text-zinc-200';
+      document.getElementById('mode-10').className = mode === 10 ? 'px-2 py-0.5 rounded bg-zinc-800 text-zinc-100' : 'px-2 py-0.5 rounded text-zinc-400 hover:text-zinc-200';
+      renderGenerators();
+    }
+
+    function renderGenerators() {
+      const container = document.getElementById('generators-list');
+      container.innerHTML = '';
+      for (const gen of state.generators) {
+        const cost = getGenCost(gen, buyMode);
+        const canBuy = state.commits >= cost;
+        const cps = getGenCps(gen);
+
+        const card = document.createElement('div');
+        card.className = 'rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-4 flex flex-col gap-3 transition-colors';
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="font-semibold text-zinc-100 text-sm">${gen.name}</h3>
+                <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300" id="count-${gen.id}">${gen.count}</span>
+              </div>
+              <p class="text-xs text-zinc-500 mt-0.5">${gen.desc}</p>
+            </div>
+            <button
+              id="buy-${gen.id}"
+              onclick="buyGenerator('${gen.id}')"
+              class="shrink-0 px-3.5 py-2 rounded-xl font-mono text-xs font-semibold border transition-all cursor-pointer ${
+                canBuy
+                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25'
+                  : 'bg-zinc-950/60 border-zinc-800 text-zinc-600 cursor-not-allowed'
+              }"
+            >
+              +${buyMode} · ${formatNum(cost)}
+            </button>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <div class="flex-1 h-2 bg-zinc-950 rounded-full overflow-hidden border border-zinc-800/80">
+              <div id="bar-${gen.id}" class="h-full bg-emerald-500 transition-none progress-glow" style="width: ${gen.progress * 100}%"></div>
+            </div>
+            <span class="text-[11px] font-mono text-zinc-400 w-24 text-right" id="cps-${gen.id}">${cps.toFixed(1).replace('.', ',')} / s</span>
+          </div>
+        `;
+        container.appendChild(card);
+      }
+    }
+
+    function renderUpgrades() {
+      const container = document.getElementById('upgrades-list');
+      const available = state.upgrades.filter(u => !u.bought);
+      if (available.length === 0) {
+        container.innerHTML = '<p class="text-xs text-zinc-600 font-mono">Alle Upgrades installiert.</p>';
+        return;
+      }
+      container.innerHTML = '';
+      for (const up of available) {
+        const canBuy = state.commits >= up.cost;
+        const btn = document.createElement('button');
+        btn.id = `up-${up.id}`;
+        btn.onclick = () => buyUpgrade(up.id);
+        btn.className = `w-full text-left p-2.5 rounded-xl border transition-all flex items-center justify-between gap-2 cursor-pointer ${
+          canBuy
+            ? 'bg-emerald-500/10 border-emerald-500/30 hover:bg-emerald-500/20'
+            : 'bg-zinc-950/50 border-zinc-800/80 opacity-60 cursor-not-allowed'
+        }`;
+        btn.innerHTML = `
+          <div>
+            <div class="text-xs font-semibold text-zinc-200">${up.name}</div>
+            <div class="text-[11px] text-zinc-500">${up.desc}</div>
+          </div>
+          <span class="text-xs font-mono font-semibold text-emerald-400 shrink-0">${formatNum(up.cost)}</span>
+        `;
+        container.appendChild(btn);
+      }
+    }
+
+    function updateUI() {
+      document.getElementById('currency-display').textContent = formatNum(state.commits);
+      document.getElementById('cps-display').textContent = getTotalCps().toFixed(1).replace('.', ',');
+      document.getElementById('click-power-display').textContent = `+${formatNum(state.clickPower * state.globalMult)} Commit`;
+
+      for (const gen of state.generators) {
+        const bar = document.getElementById(`bar-${gen.id}`);
+        if (bar) bar.style.width = `${Math.min(100, gen.progress * 100)}%`;
+
+        const btn = document.getElementById(`buy-${gen.id}`);
+        if (btn) {
+          const cost = getGenCost(gen, buyMode);
+          const canBuy = state.commits >= cost;
+          btn.className = `shrink-0 px-3.5 py-2 rounded-xl font-mono text-xs font-semibold border transition-all cursor-pointer ${
+            canBuy
+              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25'
+              : 'bg-zinc-950/60 border-zinc-800 text-zinc-600 cursor-not-allowed'
+          }`;
+        }
+      }
+
+      for (const up of state.upgrades) {
+        if (up.bought) continue;
+        const btn = document.getElementById(`up-${up.id}`);
+        if (btn) {
+          const canBuy = state.commits >= up.cost;
+          btn.className = `w-full text-left p-2.5 rounded-xl border transition-all flex items-center justify-between gap-2 cursor-pointer ${
+            canBuy
+              ? 'bg-emerald-500/10 border-emerald-500/30 hover:bg-emerald-500/20'
+              : 'bg-zinc-950/50 border-zinc-800/80 opacity-60 cursor-not-allowed'
+          }`;
+        }
+      }
+    }
+
+    function saveGame() {
+      state.lastTick = Date.now();
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+      const ind = document.getElementById('save-indicator');
+      ind.style.opacity = '1';
+      setTimeout(() => { ind.style.opacity = '0'; }, 1200);
+    }
+
+    function loadGame() {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return DEFAULT_STATE();
+      try {
+        const parsed = JSON.parse(raw);
+        const now = Date.now();
+        const elapsedSec = Math.max(0, (now - (parsed.lastTick || now)) / 1000);
+
+        // Offline-Fortschritt berechnen (max 24h)
+        const cappedSec = Math.min(elapsedSec, 86400);
+        const cps = (parsed.generators || []).reduce((s, g) => s + g.count * g.baseCps * (parsed.globalMult || 1), 0);
+        if (cappedSec > 10 && cps > 0) {
+          const gained = cps * cappedSec;
+          parsed.commits += gained;
+          parsed.totalCommits += gained;
+          setTimeout(() => {
+            document.getElementById('offline-banner').classList.remove('hidden');
+            document.getElementById('offline-text').textContent = `Deine Server liefen ${Math.floor(cappedSec)}s weiter und haben +${formatNum(gained)} Commits produziert.`;
+          }, 200);
+        }
+        parsed.lastTick = now;
+        return parsed;
+      } catch {
+        return DEFAULT_STATE();
+      }
+    }
+
+    function resetGame() {
+      if (!confirm('Spielstand wirklich komplett zurücksetzen?')) return;
+      localStorage.removeItem(SAVE_KEY);
+      state = DEFAULT_STATE();
+      renderUpgrades();
+      renderGenerators();
+      updateUI();
+    }
+
+    // Game Loop (~20 FPS für flüssige Progress-Bars)
+    setInterval(() => {
+      const now = Date.now();
+      const dt = (now - state.lastTick) / 1000;
+      state.lastTick = now;
+
+      for (const gen of state.generators) {
+        if (gen.count <= 0) continue;
+        gen.progress += dt / gen.cycleSec;
+        if (gen.progress >= 1) {
+          const cycles = Math.floor(gen.progress);
+          gen.progress -= cycles;
+          const payout = getGenCps(gen) * gen.cycleSec * cycles;
+          state.commits += payout;
+          state.totalCommits += payout;
+        }
+      }
+      updateUI();
+    }, 50);
+
+    setInterval(saveGame, 5000);
+
+    renderUpgrades();
+    renderGenerators();
+    updateUI();
+  </script>
+</body>
+</html>
