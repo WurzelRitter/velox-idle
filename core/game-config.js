@@ -7,6 +7,7 @@ const MAX_MIGRATED_STARS = 120;
 const PENALTY_DURATION_MS = 120000;
 const BASE_PENALTY_STEP = 0.08;
 const MIN_PENALTY_MULT = 0.25;
+const MAX_STARS_PER_LEVEL_UP = 5;
 
 const COMMIT_MSGS = [
   'git commit -m "fix"',
