@@ -394,7 +394,6 @@ async function submitSaveModal() {
     }
     mergeStateWithDefs(importedState);
 
-    // Erst den bereinigten Stand speichern; den aktiven Spielstand erst danach austauschen.
     localStorage.setItem(SAVE_KEY, JSON.stringify({ ...importedState, penalties, runtime: getRuntimeSnapshot() }));
     state = importedState;
 
@@ -428,4 +427,3 @@ async function submitSaveModal() {
     status.textContent = 'Ungültiger oder nicht speicherbarer Spielstand. Dein bisheriger Fortschritt bleibt erhalten.';
   }
 }
-
