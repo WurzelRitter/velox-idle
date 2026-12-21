@@ -19,8 +19,8 @@ async function initGame() {
 
   if (!loopStarted) {
     loopStarted = true;
-    setInterval(tick, 50);
-    setInterval(saveGame, 5000);
+    setInterval(tick, 200);
+    setInterval(saveGame, 20000);
   }
 }
 
