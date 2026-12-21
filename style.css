@@ -112,23 +112,35 @@ header {
 .btn.active { color: var(--emerald-light); border-color: rgba(16, 185, 129, 0.5); background: rgba(16, 185, 129, 0.12); }
 .btn.danger:hover { color: #f87171; border-color: rgba(248, 113, 113, 0.45); }
 
-.save-ind { font-size: 11px; color: var(--dim); opacity: 0; transition: opacity 0.25s ease; }
+.save-ind {
+  font-size: 11px;
+  color: var(--dim);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  min-width: 76px;
+  text-align: right;
+}
 
-main {
+main.wrap {
   display: grid;
   grid-template-columns: 1fr;
   gap: 24px;
-  padding: 36px 16px 40px;
+  padding: 48px 16px 48px;
+  align-items: start;
   flex: 1;
 }
 @media (min-width: 960px) {
-  main {
+  main.wrap {
     grid-template-columns: 5fr 7fr;
-    padding-top: 40px;
+    padding-top: 64px;
   }
 }
 
 .col { display: flex; flex-direction: column; gap: 16px; }
+.col:last-child .section-head {
+  padding-top: 4px;
+  margin-bottom: 6px;
+}
 
 .card {
   background: var(--panel);
