@@ -237,8 +237,7 @@ function validateImportPayload(parsed) {
     if (runtime.pendingEvent !== undefined && runtime.pendingEvent !== null) {
       const event = runtime.pendingEvent;
       if (event.kind === 'boost') {
-        if (!Number.isFinite(event.mult) || event.mult < 1 || event.mult > 10 ||
-            !Number.isFinite(event.durationSec) || event.durationSec < 1 || event.durationSec > 300) {
+        if (event.mult !== 3 || event.durationSec !== 30) {
           throw new Error('Ungültiger Boost');
         }
       } else if (event.kind === 'bounty') {
