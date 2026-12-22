@@ -683,11 +683,9 @@ footer { border-top: 1px solid #18181b; padding: 16px; text-align: center; font-
 .tier-content { display: flex; flex-direction: column; gap: 9px; padding: 10px; }
 .tier-content:empty { display: none; }
 .tier-content > .card { padding: 14px; box-shadow: none; background: rgba(24, 24, 27, .7); }
-.infra-sticky-stack { position: sticky; top: 76px; z-index: 15; display: flex; flex-direction: column; gap: 6px; padding-bottom: 4px; background: rgba(9, 9, 11, .96); }
-.live-alerts { display: flex; flex-direction: column; gap: 8px; }
-.infra-toolbar { padding: 8px 4px; background: rgba(9, 9, 11, .96); border-radius: 10px; }
+.live-alerts { position: sticky; top: 64px; z-index: 18; display: flex; flex-direction: column; gap: 8px; width: min(1152px, 100%); margin: 0 auto; padding: 0 16px; }
 @media (max-width: 959px) {
-  .infra-sticky-stack { top: 96px; }
+  .live-alerts { top: 108px; }
   main.wrap { padding-top: 20px; }
 }
 @media (max-width: 620px) {
