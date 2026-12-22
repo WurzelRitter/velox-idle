@@ -12,5 +12,11 @@
   { "id": "a_hacks_10", "name": "SOC im Alleingang", "desc": "Wehre 10 Hacker-Events ab.", "rule": { "metric": "hacksDefended", "op": ">=", "value": 10 } },
   { "id": "a_offline_3", "name": "Nachtschicht im Rack", "desc": "Kehre 3-mal per Offline-Return zurück.", "rule": { "metric": "offlineReturns", "op": ">=", "value": 3 } },
   { "id": "a_10m", "name": "Infra-Legende", "desc": "Erreiche 10 M Lifetime-Commits.", "rule": { "metric": "lifetimeCommits", "op": ">=", "value": 10000000 } },
-  { "id": "a_1b", "name": "Upstream-Gott", "desc": "Erreiche 1 Mrd. Lifetime-Commits.", "rule": { "metric": "lifetimeCommits", "op": ">=", "value": 1000000000 } }
+  { "id": "a_1b", "name": "Upstream-Gott", "desc": "Erreiche 1 Mrd. Lifetime-Commits.", "rule": { "metric": "lifetimeCommits", "op": ">=", "value": 1000000000 } },
+  { "id": "a_platform", "name": "Platform Engineer", "desc": "Baue deine erste Kubernetes-Plattform.", "rule": { "metric": "genCount", "target": "kubernetes", "op": ">=", "value": 1 } },
+  { "id": "a_observability", "name": "Full Observability", "desc": "Betreibe 10 Observability-Stacks.", "rule": { "metric": "genCount", "target": "observability", "op": ">=", "value": 10 } },
+  { "id": "a_global_infra", "name": "Weltweites Netz", "desc": "Baue dein erstes globales CDN.", "rule": { "metric": "genCount", "target": "global_cdn", "op": ">=", "value": 1 } },
+  { "id": "a_silicon", "name": "Silicon Valley", "desc": "Betreibe deine erste GPU-Compute-Farm.", "rule": { "metric": "genCount", "target": "gpu_farm", "op": ">=", "value": 1 } },
+  { "id": "a_autonomous", "name": "Beyond Infrastructure", "desc": "Erreiche ein autonomes Rechenzentrum.", "rule": { "metric": "genCount", "target": "autonomous_dc", "op": ">=", "value": 1 } },
+  { "id": "a_orbital", "name": "The Final Frontier", "desc": "Baue deine erste Orbital Infrastructure.", "rule": { "metric": "genCount", "target": "orbital_infra", "op": ">=", "value": 1 } }
 ]
