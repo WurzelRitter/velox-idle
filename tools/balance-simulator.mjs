@@ -1,0 +1,218 @@
+#!/usr/bin/env node
+/**
+ * Deterministic, event-free balance simulator for VeloxOS Idle.
+ *
+ * Run from the repository root:
+ *   node tools/balance-simulator.mjs
+ *
+ * The model intentionally excludes manual clicks, random events, hacks,
+ * penalties, offline rewards and achievements. It models passive generator
+ * production, generator milestones, one-time non-click upgrades, prestige,
+ * and permanent Star production bonuses using the live game definitions.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const generatorsDef = readJson('data/generators.json');
+const upgradesDef = readJson('data/upgrades.json');
+const config = readConfig();
+const THRESHOLD = config.starThreshold;
+const MAX_RELEASES = Number(process.env.RELEASES || 20);
+const MAX_STEPS = 2_000_000;
+const STRATEGIES = ['roi', 'generator-first', 'upgrade-first'];
+
+function readJson(relativePath) {
+  return JSON.parse(fs.readFileSync(path.join(ROOT, relativePath), 'utf8'));
+}
+
+// Keep the small set of balance constants synchronized with core/game-config.js.
+function readConfig() {
+  const source = fs.readFileSync(path.join(ROOT, 'core/game-config.js'), 'utf8');
+  const read = (name, fallback) => {
+    const match = source.match(new RegExp('const ' + name + ' = ([^;]+);'));
+    return match ? Number(match[1]) : fallback;
+  };
+  return {
+    starThreshold: read('STAR_THRESHOLD', 10_000_000),
+    starBonusPerStar: read('STAR_BONUS_PER_STAR', 0.03),
+    maxStarsPerRelease: read('MAX_STARS_PER_RELEASE', 5),
+    milestones: [10, 25, 50, 100, 200, 500],
+  };
+}
+
+function milestoneMult(count) {
+  return config.milestones.reduce((mult, milestone) => count >= milestone ? mult * 2 : mult, 1);
+}
+
+function releaseTierStars(releaseCount) {
+  return Math.min(config.maxStarsPerRelease, Math.max(1, releaseCount + 1));
+}
+
+function pendingStars(runCommits, releaseCount) {
+  const base = Math.max(0, Math.floor(Math.pow(runCommits / THRESHOLD, 0.45)));
+  return Math.max(base, releaseTierStars(releaseCount));
+}
+
+function makeRun(totalStars) {
+  return {
+    balance: 0,
+    runCommits: 0,
+    globalMult: 1,
+    totalStars,
+    generators: generatorsDef.map(def => ({ ...def, count: 0, upMult: 1 })),
+    upgrades: upgradesDef.map(def => ({ ...def, bought: false })),
+  };
+}
+
+function starMult(run) {
+  return 1 + run.totalStars * config.starBonusPerStar;
+}
+
+function generatorCps(gen, run) {
+  return gen.count * gen.baseCps * gen.upMult * milestoneMult(gen.count) *
+    run.globalMult * starMult(run);
+}
+
+function totalCps(run) {
+  return run.generators.reduce((sum, gen) => sum + generatorCps(gen, run), 0);
+}
+
+function purchaseCandidates(run) {
+  const currentCps = totalCps(run);
+  const candidates = [];
+
+  for (const gen of run.generators) {
+    const cost = Math.floor(gen.baseCost * Math.pow(1.15, gen.count));
+    const oldCount = gen.count;
+    gen.count += 1;
+    const deltaCps = totalCps(run) - currentCps;
+    gen.count = oldCount;
+    if (Number.isFinite(cost) && deltaCps > 0) {
+      candidates.push({ kind: 'generator', id: gen.id, cost, deltaCps, payback: cost / deltaCps });
+    }
+  }
+
+  for (const upgrade of run.upgrades) {
+    if (upgrade.bought || upgrade.type === 'click') continue;
+    let deltaCps = 0;
+    if (upgrade.type === 'global') {
+      deltaCps = currentCps * (upgrade.mult - 1);
+    } else if (upgrade.type === 'gen') {
+      const gen = run.generators.find(item => item.id === upgrade.target);
+      if (gen) deltaCps = generatorCps({ ...gen, upMult: gen.upMult * upgrade.mult }, run) -
+        generatorCps(gen, run);
+    }
+    if (deltaCps > 0) {
+      candidates.push({
+        kind: 'upgrade', id: upgrade.id, cost: upgrade.cost,
+        deltaCps, payback: upgrade.cost / deltaCps,
+      });
+    }
+  }
+  return candidates;
+}
+
+function chooseCandidate(candidates, strategy) {
+  const sorted = [...candidates].sort((a, b) => a.payback - b.payback);
+  if (strategy === 'generator-first') {
+    return sorted.find(item => item.kind === 'generator') || sorted[0];
+  }
+  if (strategy === 'upgrade-first') {
+    return sorted.find(item => item.kind === 'upgrade') || sorted[0];
+  }
+  return sorted[0];
+}
+
+function buy(run, candidate) {
+  run.balance -= candidate.cost;
+  if (candidate.kind === 'generator') {
+    run.generators.find(item => item.id === candidate.id).count += 1;
+  } else {
+    const upgrade = run.upgrades.find(item => item.id === candidate.id);
+    upgrade.bought = true;
+    if (upgrade.type === 'global') run.globalMult *= upgrade.mult;
+    if (upgrade.type === 'gen') {
+      const gen = run.generators.find(item => item.id === upgrade.target);
+      if (gen) gen.upMult *= upgrade.mult;
+    }
+  }
+}
+
+function simulate(strategy) {
+  let totalStars = 0;
+  let lifetimeSeconds = 0;
+  const releases = [];
+  let cumulativeLifetimeCommits = 0;
+
+  for (let release = 0; release < MAX_RELEASES; release += 1) {
+    const run = makeRun(totalStars);
+    const startSeconds = lifetimeSeconds;
+    let steps = 0;
+
+    while (run.runCommits < THRESHOLD) {
+      if (++steps > MAX_STEPS) throw new Error('Safety limit reached; balance may be pathological.');
+      const cps = totalCps(run);
+      const candidates = purchaseCandidates(run);
+      if (!candidates.length) throw new Error('No productive purchase candidate remains.');
+
+      const affordable = candidates.filter(item => item.cost <= run.balance);
+      if (affordable.length) {
+        buy(run, chooseCandidate(affordable, strategy));
+        continue;
+      }
+
+      // Advance exactly to the next purchase threshold; production is continuous.
+      if (cps <= 0) throw new Error('Production stalled before the next purchase.');
+      const nextCost = Math.min(...candidates.map(item => item.cost));
+      const wait = Math.max(0, (nextCost - run.balance) / cps);
+      if (!Number.isFinite(wait) || wait <= 0) throw new Error('Invalid simulation time step.');
+      run.balance += cps * wait;
+      run.runCommits += cps * wait;
+      cumulativeLifetimeCommits += cps * wait;
+      lifetimeSeconds += wait;
+    }
+
+    const starsEarned = pendingStars(run.runCommits, release);
+    totalStars += starsEarned;
+    const boughtUpgrades = run.upgrades.filter(item => item.bought).map(item => item.id);
+    const generatorCounts = Object.fromEntries(run.generators.map(item => [item.id, item.count]));
+    releases.push({
+      release: release + 1,
+      seconds: lifetimeSeconds - startSeconds,
+      cumulativeHours: lifetimeSeconds / 3600,
+      runCommits: run.runCommits,
+      starsEarned,
+      totalStars,
+      permanentBonusPct: totalStars * config.starBonusPerStar * 100,
+      endCps: totalCps(run),
+      upgrades: boughtUpgrades,
+      generators: generatorCounts,
+    });
+  }
+
+  return { strategy, releases, lifetimeHours: lifetimeSeconds / 3600, cumulativeLifetimeCommits };
+}
+
+function format(value, digits = 2) {
+  return Number(value).toLocaleString('en-US', { maximumFractionDigits: digits });
+}
+
+for (const strategy of STRATEGIES) {
+  const result = simulate(strategy);
+  console.log('\n=== ' + strategy.toUpperCase() + ' ===');
+  console.log('Release | Run hours | Total hours | Stars | Bonus | End CPS | Upgrades');
+  for (const row of result.releases) {
+    console.log([
+      String(row.release).padStart(7),
+      format(row.seconds / 3600).padStart(10),
+      format(row.cumulativeHours).padStart(12),
+      String(row.totalStars).padStart(5),
+      (format(row.permanentBonusPct, 0) + '%').padStart(6),
+      format(row.endCps).padStart(10),
+      row.upgrades.length + '/' + upgradesDef.filter(item => item.type !== 'click').length,
+    ].join(' | '));
+  }
+  console.log('Total simulated time to ' + MAX_RELEASES + ' releases: ' + format(result.lifetimeHours) + ' h');
+}
