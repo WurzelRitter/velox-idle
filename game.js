@@ -9,6 +9,8 @@ async function initGame() {
   defs = { generators, upgrades, skills, achievements, hacks };
 
   state = loadGame();
+  // Persist offline rewards and the refreshed timestamp immediately to prevent reload farming.
+  saveGame();
   clearDomCache(false);
   bindEvents();
   evaluateAchievements();
