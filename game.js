@@ -9,6 +9,7 @@ async function initGame() {
   defs = { generators, upgrades, skills, achievements, hacks };
 
   state = loadGame();
+  clearDomCache(false);
   bindEvents();
   evaluateAchievements();
   renderUpgrades();

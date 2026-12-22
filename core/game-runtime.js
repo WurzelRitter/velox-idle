@@ -164,12 +164,16 @@ function tick() {
   state.lastTick = now;
 
   for (const gen of state.generators) {
-    if (gen.count <= 0) continue;
-    gen.progress += dt / gen.cycleSec;
+    if (gen.count <= 0) {
+      gen.progress = 0;
+      continue;
+    }
+    const cycleSec = Math.max(0.1, Number(gen.cycleSec) || 1.0);
+    gen.progress = (Number(gen.progress) || 0) + dt / cycleSec;
     if (gen.progress >= 1) {
       const cycles = Math.floor(gen.progress);
       gen.progress -= cycles;
-      const payout = getGenCps(gen) * gen.cycleSec * cycles;
+      const payout = getGenCps(gen) * cycleSec * cycles;
       state.commits += payout; state.runCommits += payout; state.lifetimeCommits += payout;
     }
   }
@@ -245,4 +249,3 @@ function bindEvents() {
     }
   });
 }
-

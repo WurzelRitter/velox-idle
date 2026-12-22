@@ -282,6 +282,7 @@ function doPrestige() {
         achievements: state.achievements,
         skills: state.skills,
       });
+      clearDomCache(true);
       playSfx('milestone');
       showToast(`Release ${nextVer} veröffentlicht (+${pending} ★)`, 'amber');
       evaluateAchievements();
@@ -397,6 +398,7 @@ async function submitSaveModal() {
     localStorage.setItem(SAVE_KEY, JSON.stringify({ ...importedState, penalties, runtime: getRuntimeSnapshot() }));
     state = importedState;
 
+    clearDomCache(true);
     evaluateAchievements();
     renderUpgrades();
     renderGenerators();
@@ -421,6 +423,12 @@ async function submitSaveModal() {
     state = previousState;
     penalties = previousPenalties;
     restoreRuntimeState(previousRuntime);
+    clearDomCache(true);
+    renderUpgrades();
+    renderGenerators();
+    renderSkills();
+    renderAchievements();
+    updateUI();
     renderRestoredRuntime();
     console.warn('Spielstand-Import abgelehnt:', err);
     status.style.color = '#f87171';

@@ -1,12 +1,97 @@
+const domCache = {
+  staticReady: false,
+  el: Object.create(null),
+  genBars: new Map(),
+  genBuyBtns: new Map(),
+  genBuyLabels: new Map(),
+  upBtns: new Map(),
+  lastTitle: '',
+  lastValues: new Map(),
+};
+
+function clearDomCache(keepStatic = true) {
+  domCache.genBars.clear();
+  domCache.genBuyBtns.clear();
+  domCache.genBuyLabels.clear();
+  domCache.upBtns.clear();
+  domCache.lastValues.clear();
+  if (!keepStatic) {
+    domCache.el = Object.create(null);
+    domCache.staticReady = false;
+  }
+}
+
+function ensureStaticDomCache() {
+  if (domCache.staticReady) return;
+  const ids = [
+    'currency-display',
+    'lifetime-display',
+    'cps-display',
+    'click-power-display',
+    'rank-display',
+    'version-badge',
+    'next-version-label',
+    'stars-count',
+    'stars-bonus',
+    'skill-tab-count',
+    'ach-tab-count',
+    'event-pill',
+    'event-pill-text',
+    'penalty-pill',
+    'penalty-pill-text',
+    'pending-stars',
+    'prestige-btn',
+  ];
+  for (const id of ids) {
+    domCache.el[id] = document.getElementById(id);
+  }
+  domCache.staticReady = true;
+}
+
+function setTextCached(key, nextText) {
+  const el = domCache.el[key];
+  if (!el) return;
+  if (domCache.lastValues.get(key) === nextText) return;
+  el.textContent = nextText;
+  domCache.lastValues.set(key, nextText);
+}
+
+function setTitleCached(nextTitle) {
+  if (domCache.lastTitle === nextTitle) return;
+  document.title = nextTitle;
+  domCache.lastTitle = nextTitle;
+}
+
+function syncGeneratorBars() {
+  if (!state || !Array.isArray(state.generators)) return;
+  for (const gen of state.generators) {
+    let bar = domCache.genBars.get(gen.id);
+    if (!bar || !bar.isConnected) {
+      bar = document.getElementById(`bar-${gen.id}`);
+      if (bar) domCache.genBars.set(gen.id, bar);
+    }
+    if (!bar) continue;
+    const progress = gen.count > 0 ? Math.max(0, Math.min(1, Number(gen.progress) || 0)) : 0;
+    bar.style.transform = `scaleX(${progress.toFixed(4)})`;
+  }
+}
+
 function renderGenerators() {
   const container = document.getElementById('generators-list');
+  if (!container) return;
   container.innerHTML = '';
+  domCache.genBars.clear();
+  domCache.genBuyBtns.clear();
+  domCache.genBuyLabels.clear();
+
   for (const gen of state.generators) {
     const info = getGenPurchaseInfo(gen);
     const nextM = getNextMilestone(gen.count);
     const prevM = [...MILESTONES].reverse().find(m => gen.count >= m) || 0;
     const mPct = nextM ? Math.min(100, ((gen.count - prevM) / (nextM - prevM)) * 100) : 100;
     const mMult = getMilestoneMult(gen.count);
+    const initScale = gen.count > 0 ? Math.max(0, Math.min(1, Number(gen.progress) || 0)) : 0;
+    const buyLabel = `+${info.amount} · ${formatNum(info.cost)}`;
 
     const card = document.createElement('div');
     card.className = 'card';
@@ -24,11 +109,11 @@ function renderGenerators() {
           <p class="gen-desc">${gen.desc}</p>
         </div>
         <button id="buy-${gen.id}" class="buy-btn mono tabular ${info.canBuy ? 'ready' : ''}" data-buy-gen="${gen.id}">
-          +${info.amount} · ${formatNum(info.cost)}
+          ${buyLabel}
         </button>
       </div>
       <div class="bar-row">
-        <div class="bar-track"><div id="bar-${gen.id}" class="bar-fill" style="width:${gen.progress * 100}%"></div></div>
+        <div class="bar-track"><div id="bar-${gen.id}" class="bar-fill" style="transform:scaleX(${initScale.toFixed(4)})"></div></div>
         <span class="bar-cps mono tabular">${formatNum(getGenCps(gen))} / s</span>
       </div>
       <div class="mile-row mono tabular">
@@ -37,11 +122,21 @@ function renderGenerators() {
       </div>
     `;
     container.appendChild(card);
+
+    const barEl = card.querySelector(`#bar-${gen.id}`);
+    const buyEl = card.querySelector(`#buy-${gen.id}`);
+    if (barEl) domCache.genBars.set(gen.id, barEl);
+    if (buyEl) {
+      domCache.genBuyBtns.set(gen.id, buyEl);
+      domCache.genBuyLabels.set(gen.id, buyLabel);
+    }
   }
 }
 
 function renderUpgrades() {
   const container = document.getElementById('upgrades-list');
+  if (!container) return;
+  domCache.upBtns.clear();
   const available = state.upgrades.filter(u => !u.bought);
   if (!available.length) {
     container.innerHTML = '<div class="mono" style="font-size:12px;color:#71717a">Alle Upgrades installiert.</div>';
@@ -62,13 +157,15 @@ function renderUpgrades() {
       <span class="mono tabular" style="font-size:12px;font-weight:600;color:#34d399">${formatNum(up.cost)}</span>
     `;
     container.appendChild(btn);
+    domCache.upBtns.set(up.id, btn);
   }
 }
 
 function renderSkills() {
   const container = document.getElementById('skills-list');
   if (!container) return;
-  document.getElementById('skill-stars-avail').textContent = `${state.stars} ★`;
+  const availEl = document.getElementById('skill-stars-avail');
+  if (availEl) availEl.textContent = `${state.stars} ★`;
   container.innerHTML = '';
   for (const def of defs.skills) {
     const lvl = getSkillLevel(def.id);
@@ -124,63 +221,87 @@ function renderAchievements() {
 }
 
 function updateUI() {
+  if (!state) return;
+  ensureStaticDomCache();
+
+  const now = Date.now();
   const totalCps = getTotalCps();
-  document.getElementById('currency-display').textContent = formatNum(state.commits);
-  document.getElementById('lifetime-display').textContent = formatNum(state.lifetimeCommits);
-  document.getElementById('cps-display').textContent = formatNum(totalCps);
-  document.getElementById('click-power-display').textContent = `+${formatNum(state.clickPower * state.globalMult * getStarMult() * getAchievementMult() * getEventMult() * getPenaltyMult())} Commit`;
-  document.getElementById('rank-display').textContent = getCurrentRank();
-  document.getElementById('version-badge').textContent = getVersionLabel(state.releaseCount);
-  document.getElementById('next-version-label').textContent = getVersionLabel(state.releaseCount + 1);
-  document.getElementById('stars-count').textContent = state.stars;
-  document.getElementById('stars-bonus').textContent = `(+${getStarBonusPercent()}%)`;
-  document.title = `${formatNum(state.commits)} Commits · VeloxOS Idle`;
+  const formattedCommits = formatNum(state.commits);
+  const clickPowerText = `+${formatNum(state.clickPower * state.globalMult * getStarMult() * getAchievementMult() * getEventMult() * getPenaltyMult())} Commit`;
 
-  const skillTab = document.getElementById('skill-tab-count');
-  if (skillTab) skillTab.textContent = `${state.stars} ★`;
-  const tabCount = document.getElementById('ach-tab-count');
-  if (tabCount) tabCount.textContent = `${state.achievements.length}/${defs.achievements.length}`;
+  setTextCached('currency-display', formattedCommits);
+  setTextCached('lifetime-display', formatNum(state.lifetimeCommits));
+  setTextCached('cps-display', formatNum(totalCps));
+  setTextCached('click-power-display', clickPowerText);
+  setTextCached('rank-display', getCurrentRank());
+  setTextCached('version-badge', getVersionLabel(state.releaseCount));
+  setTextCached('next-version-label', getVersionLabel(state.releaseCount + 1));
+  setTextCached('stars-count', String(state.stars));
+  setTextCached('stars-bonus', `(+${getStarBonusPercent()}%)`);
+  setTextCached('skill-tab-count', `${state.stars} ★`);
+  setTextCached('ach-tab-count', `${state.achievements.length}/${defs.achievements.length}`);
+  setTitleCached(`${formattedCommits} Commits · VeloxOS Idle`);
 
-  const pill = document.getElementById('event-pill');
-  if (activeEvent && Date.now() < activeEvent.endsAt) {
-    const rem = Math.ceil((activeEvent.endsAt - Date.now()) / 1000);
-    pill.classList.remove('hidden');
-    document.getElementById('event-pill-text').textContent = `PR Merge ×${activeEvent.mult} (${rem}s)`;
+  const pill = domCache.el['event-pill'];
+  if (activeEvent && now < activeEvent.endsAt) {
+    const rem = Math.ceil((activeEvent.endsAt - now) / 1000);
+    pill?.classList.remove('hidden');
+    setTextCached('event-pill-text', `PR Merge ×${activeEvent.mult} (${rem}s)`);
   } else {
     activeEvent = null;
-    pill.classList.add('hidden');
+    pill?.classList.add('hidden');
   }
 
-  const penPill = document.getElementById('penalty-pill');
+  const penPill = domCache.el['penalty-pill'];
   const penMult = getPenaltyMult();
-  if (penMult < 1) {
-    const maxRem = Math.ceil((Math.max(...penalties) - Date.now()) / 1000);
+  if (penMult < 1 && penalties.length) {
+    const maxRem = Math.ceil((Math.max(...penalties) - now) / 1000);
     const lossPct = Math.round((1 - penMult) * 100);
-    penPill.classList.remove('hidden');
-    document.getElementById('penalty-pill-text').textContent = `Malus -${lossPct}% (${maxRem}s)`;
+    penPill?.classList.remove('hidden');
+    setTextCached('penalty-pill-text', `Malus -${lossPct}% (${maxRem}s)`);
   } else {
-    penPill.classList.add('hidden');
+    penPill?.classList.add('hidden');
   }
 
   const pending = getPendingStars();
-  document.getElementById('pending-stars').textContent = `+${pending} ★`;
-  const pBtn = document.getElementById('prestige-btn');
-  pBtn.disabled = pending <= 0;
-  pBtn.classList.toggle('ready', pending > 0);
+  setTextCached('pending-stars', `+${pending} ★`);
+  const pBtn = domCache.el['prestige-btn'];
+  if (pBtn) {
+    pBtn.disabled = pending <= 0;
+    pBtn.classList.toggle('ready', pending > 0);
+  }
+
+  syncGeneratorBars();
 
   for (const gen of state.generators) {
-    const bar = document.getElementById(`bar-${gen.id}`);
-    if (bar) bar.style.width = `${Math.min(100, gen.progress * 100)}%`;
-    const btn = document.getElementById(`buy-${gen.id}`);
+    let btn = domCache.genBuyBtns.get(gen.id);
+    if (!btn || !btn.isConnected) {
+      btn = document.getElementById(`buy-${gen.id}`);
+      if (btn) domCache.genBuyBtns.set(gen.id, btn);
+    }
     if (btn) {
       const info = getGenPurchaseInfo(gen);
       btn.classList.toggle('ready', info.canBuy);
-      if (buyMode === 'max') btn.textContent = `+${info.amount} · ${formatNum(info.cost)}`;
+      if (buyMode === 'max') {
+        const nextLabel = `+${info.amount} · ${formatNum(info.cost)}`;
+        if (domCache.genBuyLabels.get(gen.id) !== nextLabel) {
+          btn.textContent = nextLabel;
+          domCache.genBuyLabels.set(gen.id, nextLabel);
+        }
+      }
     }
   }
+
   for (const up of state.upgrades) {
-    if (up.bought) continue;
-    const btn = document.getElementById(`up-${up.id}`);
+    if (up.bought) {
+      domCache.upBtns.delete(up.id);
+      continue;
+    }
+    let btn = domCache.upBtns.get(up.id);
+    if (!btn || !btn.isConnected) {
+      btn = document.getElementById(`up-${up.id}`);
+      if (btn) domCache.upBtns.set(up.id, btn);
+    }
     if (btn) btn.classList.toggle('ready', state.commits >= up.cost);
   }
 }
@@ -267,4 +388,3 @@ function renderRestoredRuntime() {
   document.getElementById('hack-banner').classList.remove('hidden');
   updateHackUI();
 }
-
