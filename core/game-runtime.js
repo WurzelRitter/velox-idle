@@ -85,7 +85,7 @@ function loadGame() {
     if (savedHack && Number.isFinite(savedHack.endsAt) &&
         savedHack.endsAt > offlineStart && savedHack.endsAt <= now &&
         ['click', 'choice'].includes(savedHack.type) &&
-        offlinePenalties.length < 6) {
+        offlinePenalties.filter(t => t > savedHack.endsAt).length < 6) {
       const penaltyExpiry = savedHack.endsAt + PENALTY_DURATION_MS;
       if (penaltyExpiry > offlineStart && penaltyExpiry <= now + PENALTY_DURATION_MS) {
         offlinePenalties.push(penaltyExpiry);
