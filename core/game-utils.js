@@ -126,43 +126,56 @@ function validateImportPayload(parsed) {
     throw new Error('Ungültige Datenstruktur');
   }
 
-  const numericFields = [
-    'commits', 'lifetimeCommits', 'totalCommits', 'runCommits', 'stars',
-    'releaseCount', 'eventsTriggered', 'hacksDefended', 'offlineReturns',
-    'clickPower', 'globalMult', 'lastTick',
-  ];
+  const numericLimits = {
+    commits: 1e100,
+    lifetimeCommits: 1e100,
+    totalCommits: 1e100,
+    runCommits: 1e100,
+    stars: 5000,
+    releaseCount: 10000,
+    eventsTriggered: 1e9,
+    hacksDefended: 1e9,
+    offlineReturns: 1e9,
+    clickPower: 1e12,
+    globalMult: 1e12,
+  };
 
   if (typeof parsed.commits !== 'number' || !Number.isFinite(parsed.commits) || parsed.commits < 0) {
     throw new Error('Ungültige Commit-Anzahl');
   }
+  for (const [key, max] of Object.entries(numericLimits)) {
+    const value = parsed[key];
+    if (value !== undefined &&
+        (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > max)) {
+      throw new Error(`Ungültiger Zahlenwert: ${key}`);
+    }
+  }
+  if (parsed.lastTick !== undefined &&
+      (typeof parsed.lastTick !== 'number' || !Number.isFinite(parsed.lastTick) ||
+       parsed.lastTick < 0 || parsed.lastTick > Date.now() + 86400000)) {
+    throw new Error('Ungültiger Speicherzeitpunkt');
+  }
+
   if (!Array.isArray(parsed.generators) || parsed.generators.length === 0 || parsed.generators.length > 100) {
     throw new Error('Ungültige Generator-Daten');
   }
 
-  for (const key of numericFields) {
-    if (parsed[key] !== undefined && (typeof parsed[key] !== 'number' || !Number.isFinite(parsed[key]))) {
-      throw new Error(`Ungültiger Zahlenwert: ${key}`);
-    }
-  }
-
-  const hasKnownGenerator = parsed.generators.some(gen =>
-    gen && typeof gen === 'object' && !Array.isArray(gen) &&
-    typeof gen.id === 'string' && defs.generators.some(def => def.id === gen.id)
-  );
-  const supportsLegacyOrder = parsed.generators.length === defs.generators.length;
-  if (!hasKnownGenerator && !supportsLegacyOrder) {
-    throw new Error('Keine bekannten Generatoren gefunden');
-  }
-
+  const generatorIds = new Set();
   for (const gen of parsed.generators) {
     if (!gen || typeof gen !== 'object' || Array.isArray(gen)) {
       throw new Error('Ungültiger Generator-Eintrag');
     }
-    if (gen.id !== undefined && typeof gen.id !== 'string') {
-      throw new Error('Ungültige Generator-ID');
+    if (gen.id !== undefined) {
+      if (typeof gen.id !== 'string' || !gen.id || generatorIds.has(gen.id)) {
+        throw new Error('Ungültige oder doppelte Generator-ID');
+      }
+      generatorIds.add(gen.id);
     }
-    for (const key of ['count', 'progress', 'upMult']) {
-      if (gen[key] !== undefined && (typeof gen[key] !== 'number' || !Number.isFinite(gen[key]) || gen[key] < 0)) {
+    const limits = { count: 1e9, progress: 0.999999, upMult: 1e9 };
+    for (const [key, max] of Object.entries(limits)) {
+      const value = gen[key];
+      if (value !== undefined &&
+          (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > max)) {
         throw new Error(`Ungültiger Generator-Wert: ${key}`);
       }
     }
@@ -173,31 +186,98 @@ function validateImportPayload(parsed) {
     throw new Error('Ungültige Skill-Daten');
   }
   if (parsed.skills) {
-    for (const value of Object.values(parsed.skills)) {
-      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    for (const [id, value] of Object.entries(parsed.skills)) {
+      const def = defs.skills.find(skill => skill.id === id);
+      const max = def ? def.maxLevel : 1000;
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > max) {
         throw new Error('Ungültiger Skill-Level');
       }
     }
   }
 
-  if (parsed.upgrades !== undefined && !Array.isArray(parsed.upgrades)) {
+  if (parsed.upgrades !== undefined &&
+      (!Array.isArray(parsed.upgrades) || parsed.upgrades.length > 100)) {
     throw new Error('Ungültige Upgrade-Daten');
   }
-  if (parsed.upgrades && parsed.upgrades.some(up =>
-    !up || typeof up !== 'object' || Array.isArray(up) ||
-    (up.id !== undefined && typeof up.id !== 'string') ||
-    (up.bought !== undefined && typeof up.bought !== 'boolean')
-  )) {
-    throw new Error('Ungültiger Upgrade-Eintrag');
+  if (parsed.upgrades) {
+    const upgradeIds = new Set();
+    for (const up of parsed.upgrades) {
+      if (!up || typeof up !== 'object' || Array.isArray(up) ||
+          (up.id !== undefined && (typeof up.id !== 'string' || !up.id || upgradeIds.has(up.id))) ||
+          (up.bought !== undefined && typeof up.bought !== 'boolean')) {
+        throw new Error('Ungültiger oder doppelter Upgrade-Eintrag');
+      }
+      if (up.id) upgradeIds.add(up.id);
+    }
   }
 
   if (parsed.achievements !== undefined &&
-      (!Array.isArray(parsed.achievements) || parsed.achievements.some(id => typeof id !== 'string'))) {
+      (!Array.isArray(parsed.achievements) || parsed.achievements.length > 1000 ||
+       parsed.achievements.some(id => typeof id !== 'string'))) {
     throw new Error('Ungültige Achievement-Daten');
   }
   if (parsed.penalties !== undefined &&
-      (!Array.isArray(parsed.penalties) || parsed.penalties.length > 100)) {
+      (!Array.isArray(parsed.penalties) || parsed.penalties.length > 6 ||
+       parsed.penalties.some(t => typeof t !== 'number' || !Number.isFinite(t) || t < 0))) {
     throw new Error('Ungültige Malus-Daten');
+  }
+
+  if (parsed.runtime !== undefined && parsed.runtime !== null) {
+    const runtime = parsed.runtime;
+    if (typeof runtime !== 'object' || Array.isArray(runtime)) {
+      throw new Error('Ungültige Event-Daten');
+    }
+    if (runtime.activeEvent !== undefined && runtime.activeEvent !== null) {
+      const event = runtime.activeEvent;
+      if (event.kind !== 'boost' || !Number.isFinite(event.mult) ||
+          !Number.isFinite(event.endsAt) || event.mult < 1 || event.mult > 10) {
+        throw new Error('Ungültiges aktives Event');
+      }
+    }
+    if (runtime.pendingEvent !== undefined && runtime.pendingEvent !== null) {
+      const event = runtime.pendingEvent;
+      if (event.kind === 'boost') {
+        if (!Number.isFinite(event.mult) || event.mult < 1 || event.mult > 10 ||
+            !Number.isFinite(event.durationSec) || event.durationSec < 1 || event.durationSec > 300) {
+          throw new Error('Ungültiger Boost');
+        }
+      } else if (event.kind === 'bounty') {
+        if (!Number.isFinite(event.bonus) || event.bonus < 0 || event.bonus > Number.MAX_SAFE_INTEGER) {
+          throw new Error('Ungültige Bounty');
+        }
+      } else throw new Error('Unbekannter Event-Typ');
+    }
+    for (const key of ['nextEventAt', 'nextHackAt']) {
+      if (runtime[key] !== undefined && !Number.isFinite(runtime[key])) {
+        throw new Error(`Ungültiger Runtime-Zeitpunkt: ${key}`);
+      }
+    }
+    if (runtime.hackResolved !== undefined && typeof runtime.hackResolved !== 'boolean') {
+      throw new Error('Ungültiger Hacker-Status');
+    }
+    if (runtime.activeHack !== undefined && runtime.activeHack !== null) {
+      const hack = runtime.activeHack;
+      if (typeof hack !== 'object' || Array.isArray(hack) ||
+          !Number.isFinite(hack.endsAt) || !Number.isFinite(hack.totalMs)) {
+        throw new Error('Ungültiger Hacker-Angriff');
+      }
+      if (hack.type === 'click') {
+        if (!Number.isInteger(hack.clicksDone) || hack.clicksDone < 0 || hack.clicksDone > 1000 ||
+            !Number.isInteger(hack.clicksNeeded) || hack.clicksNeeded < 1 || hack.clicksNeeded > 1000 ||
+            hack.clicksDone >= hack.clicksNeeded ||
+            hack.totalMs < 1000 || hack.totalMs > 300000) {
+          throw new Error('Ungültiger Klick-Angriff');
+        }
+      } else if (hack.type === 'choice') {
+        if (!Array.isArray(hack.options) || hack.options.length < 1 || hack.options.length > 20 ||
+            hack.totalMs < 1000 || hack.totalMs > 300000 ||
+            hack.options.some(opt => !opt || typeof opt !== 'object' ||
+              typeof opt.label !== 'string' || opt.label.length > 200 ||
+              typeof opt.ok !== 'boolean')) {
+          throw new Error('Ungültige Hacker-Auswahl');
+        }
+      } else throw new Error('Unbekannter Hacker-Angriff');
+    }
   }
 
   return true;
