@@ -12,5 +12,13 @@
   { "id": "u_spnego", "name": "SPNEGO SSO", "desc": "Identity-Provider-Cluster ×2", "cost": 1200000, "type": "gen", "target": "idp", "mult": 2 },
   { "id": "u_ipv6", "name": "IPv6 Everywhere", "desc": "Alle Generatoren ×2.5", "cost": 2500000, "type": "global", "mult": 2.5 },
   { "id": "u_delta_iso", "name": "Delta-ISOs & Zstd", "desc": "Reproducible ISO Factory ×2", "cost": 8500000, "type": "gen", "target": "iso_pipeline", "mult": 2 },
-  { "id": "u_ebpf", "name": "eBPF Observability", "desc": "Alle Generatoren ×2", "cost": 20000000, "type": "global", "mult": 2 }
+  { "id": "u_ebpf", "name": "eBPF Observability", "desc": "Alle Generatoren ×2", "cost": 20000000, "type": "global", "mult": 2 },
+  { "id": "u_kubernetes", "name": "GitOps Deployment", "desc": "Kubernetes-Plattform ×2", "cost": 90000000, "type": "gen", "target": "kubernetes", "mult": 2 },
+  { "id": "u_observability", "name": "OpenTelemetry", "desc": "Observability-Stack ×2", "cost": 360000000, "type": "gen", "target": "observability", "mult": 2 },
+  { "id": "u_edge", "name": "Anycast Routing", "desc": "Edge-Compute-Netz ×2", "cost": 1700000000, "type": "gen", "target": "edge_compute", "mult": 2 },
+  { "id": "u_cdn", "name": "Globales Peering", "desc": "Globales CDN ×2", "cost": 8000000000, "type": "gen", "target": "global_cdn", "mult": 2 },
+  { "id": "u_gpu", "name": "CUDA & ROCm Toolchain", "desc": "GPU-Compute-Farm ×2", "cost": 40000000000, "type": "gen", "target": "gpu_farm", "mult": 2 },
+  { "id": "u_research", "name": "Chiplet-Architektur", "desc": "Silicon Research Lab ×2", "cost": 200000000000, "type": "gen", "target": "research_lab", "mult": 2 },
+  { "id": "u_autonomous", "name": "Autonomous Operations", "desc": "Autonomes Rechenzentrum ×2", "cost": 1000000000000, "type": "gen", "target": "autonomous_dc", "mult": 2 },
+  { "id": "u_orbital", "name": "Laser Inter-Satellite Links", "desc": "Orbital Infrastructure ×2", "cost": 5000000000000, "type": "gen", "target": "orbital_infra", "mult": 2 }
 ]

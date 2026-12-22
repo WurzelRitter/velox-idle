@@ -1,7 +1,7 @@
 function createFreshState(keepMeta = null) {
   const skills = keepMeta && keepMeta.skills ? { ...keepMeta.skills } : {};
   return {
-    schemaVersion: 5,
+    schemaVersion: 6,
     commits: 0,
     runCommits: 0,
     lifetimeCommits: keepMeta ? keepMeta.lifetimeCommits : 0,
@@ -13,6 +13,8 @@ function createFreshState(keepMeta = null) {
     offlineReturns: keepMeta ? keepMeta.offlineReturns : 0,
     achievements: keepMeta ? [...keepMeta.achievements] : [],
     skills,
+    researchPoints: keepMeta ? (keepMeta.researchPoints || 0) : 0,
+    researchLevels: keepMeta && keepMeta.researchLevels ? { ...keepMeta.researchLevels } : {},
     clickPower: 1,
     globalMult: 1,
     lastTick: Date.now(),
@@ -36,6 +38,13 @@ function mergeStateWithDefs(loaded) {
     skillMap[sDef.id] = Math.floor(sanitizeNumber(loaded.skills?.[sDef.id], 0, 0, sDef.maxLevel));
   }
   loaded.skills = skillMap;
+
+  const researchMap = {};
+  for (const def of defs.research) {
+    researchMap[def.id] = Math.floor(sanitizeNumber(loaded.researchLevels?.[def.id], 0, 0, def.maxLevel));
+  }
+  loaded.researchLevels = researchMap;
+  loaded.researchPoints = Math.floor(sanitizeNumber(loaded.researchPoints, 0, 0, 100000));
 
   const oldGens = Array.isArray(loaded.generators) ? loaded.generators : [];
   const hasMatchingGenId = defs.generators.some(d => oldGens.some(x => x && x.id === d.id));

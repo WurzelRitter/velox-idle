@@ -139,6 +139,7 @@ function validateImportPayload(parsed) {
     offlineReturns: 1e9,
     clickPower: 1e12,
     globalMult: 1e12,
+    researchPoints: 100000,
   };
 
   if (parsed.totalStars !== undefined && parsed.stars !== undefined && parsed.totalStars < parsed.stars) {
@@ -182,6 +183,23 @@ function validateImportPayload(parsed) {
       if (value !== undefined &&
           (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > max)) {
         throw new Error(`Ungültiger Generator-Wert: ${key}`);
+      }
+    }
+  }
+
+  if (parsed.researchPoints !== undefined &&
+      (typeof parsed.researchPoints !== 'number' || !Number.isFinite(parsed.researchPoints) || parsed.researchPoints < 0 || parsed.researchPoints > 100000)) {
+    throw new Error('Ungültige Forschungspunkte');
+  }
+  if (parsed.researchLevels !== undefined &&
+      (!parsed.researchLevels || typeof parsed.researchLevels !== 'object' || Array.isArray(parsed.researchLevels))) {
+    throw new Error('Ungültige Forschungsdaten');
+  }
+  if (parsed.researchLevels) {
+    for (const [id, value] of Object.entries(parsed.researchLevels)) {
+      const def = defs.research.find(item => item.id === id);
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > (def ? def.maxLevel : 1000)) {
+        throw new Error('Ungültiger Forschungslevel');
       }
     }
   }
@@ -315,6 +333,19 @@ function getSkillLevel(id, sourceState = state) {
 
 function getSkillCost(def) {
   return def.baseCost + getSkillLevel(def.id) * def.costStep;
+}
+
+function getResearchLevel(id, sourceState = state) {
+  return sourceState?.researchLevels?.[id] || 0;
+}
+
+function getResearchEffectSum(effectType, sourceState = state) {
+  return defs.research.reduce((sum, def) => def.effect?.type === effectType
+    ? sum + getResearchLevel(def.id, sourceState) * Number(def.effect.perLevel || 0) : sum, 0);
+}
+
+function getResearchCost(def) {
+  return def.baseCost + getResearchLevel(def.id) * def.costStep;
 }
 
 function getSkillEffectSum(effectType, target = null, sourceState = state) {

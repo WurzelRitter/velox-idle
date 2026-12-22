@@ -2,12 +2,15 @@ function setRightTab(tab) {
   rightTab = tab;
   document.getElementById('tab-infra').classList.toggle('active', tab === 'infra');
   document.getElementById('tab-skills').classList.toggle('active', tab === 'skills');
+  document.getElementById('tab-research').classList.toggle('active', tab === 'research');
   document.getElementById('tab-ach').classList.toggle('active', tab === 'ach');
   document.getElementById('buy-mode-group').classList.toggle('hidden', tab !== 'infra');
   document.getElementById('generators-list').classList.toggle('hidden', tab !== 'infra');
   document.getElementById('skills-panel').classList.toggle('hidden', tab !== 'skills');
+  document.getElementById('research-panel').classList.toggle('hidden', tab !== 'research');
   document.getElementById('achievements-panel').classList.toggle('hidden', tab !== 'ach');
   if (tab === 'skills') renderSkills();
+  if (tab === 'research') renderResearch();
   if (tab === 'ach') renderAchievements();
 }
 
@@ -39,7 +42,7 @@ function evaluateAchievements() {
 }
 
 function manualClick(e) {
-  const gain = state.clickPower * state.globalMult * getStarMult() * getAchievementMult() * getEventMult() * getPenaltyMult();
+  const gain = state.clickPower * state.globalMult * (1 + getResearchEffectSum('production_mult') + getResearchEffectSum('click_mult')) * getStarMult() * getAchievementMult() * getEventMult() * getPenaltyMult();
   state.commits += gain;
   state.runCommits += gain;
   state.lifetimeCommits += gain;
@@ -122,6 +125,22 @@ function buySkill(id) {
   saveGame();
 }
 
+function buyResearch(id) {
+  const def = defs.research.find(item => item.id === id);
+  if (!def) return;
+  const level = getResearchLevel(id);
+  if (level >= def.maxLevel) return;
+  const cost = getResearchCost(def);
+  if (state.researchPoints < cost) return;
+  state.researchPoints -= cost;
+  state.researchLevels[id] = level + 1;
+  playSfx('milestone');
+  showToast(`Forschung abgeschlossen: ${def.name} · Lvl ${level + 1}`, 'amber');
+  renderResearch();
+  updateUI();
+  saveGame();
+}
+
 function triggerEvent() {
   if (!pendingEvent) return;
   state.eventsTriggered += 1;
@@ -148,7 +167,7 @@ function triggerEvent() {
 function winHack() {
   if (hackResolved) return;
   hackResolved = true;
-  const reward = Math.max(50, getTotalCps() * 14);
+  const reward = Math.max(50, getTotalCps() * 14 * (1 + getResearchEffectSum('hack_reward_mult')));
   state.commits += reward;
   state.runCommits += reward;
   state.lifetimeCommits += reward;
@@ -257,9 +276,11 @@ function doPrestige() {
 
   openConfirmModal({
     title: `Major Release ${nextVer}`,
-    desc: 'Commits, Generatoren und Upgrades werden für das neue Release zurückgesetzt. Stars, Skilltree und Achievements bleiben erhalten.',
+    desc: 'Commits, Generatoren und Upgrades werden für das neue Release zurückgesetzt. Stars, Skilltree, Forschung und Achievements bleiben erhalten.',
     stats: [
       { label: 'Neue Stars', value: `+${pending} ★`, color: '#fcd34d' },
+      { label: 'Forschungspunkte', value: `+${getPendingResearchPoints()} RP`, color: '#6ee7b7' },
+      { label: 'Forschungsstand', value: `${state.researchPoints} RP verfügbar`, color: '#a1a1aa' },
       { label: 'Zusatz-Bonus', value: `+${bonusPct}%`, color: '#34d399' },
     ],
     confirmLabel: 'Release veröffentlichen',
@@ -276,6 +297,8 @@ function doPrestige() {
         lifetimeCommits: state.lifetimeCommits,
         stars: state.stars + pending,
         totalStars: state.totalStars + pending,
+        researchPoints: state.researchPoints + getPendingResearchPoints(),
+        researchLevels: state.researchLevels,
         releaseCount: state.releaseCount + 1,
         eventsTriggered: state.eventsTriggered,
         hacksDefended: state.hacksDefended,
@@ -290,6 +313,7 @@ function doPrestige() {
       renderUpgrades();
       renderGenerators();
       renderSkills();
+      renderResearch();
       renderAchievements();
       updateUI();
       saveGame();

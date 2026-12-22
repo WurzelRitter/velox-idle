@@ -10,5 +10,13 @@
   { "id": "idp", "tier": "Tier 4 · Global", "name": "Identity-Provider-Cluster", "desc": "Kerberos und Token-Fluss für alle Dienste.", "baseCost": 480000, "baseCps": 3900, "cycleSec": 4.0 },
   { "id": "mirror", "tier": "Tier 4 · Global", "name": "EU Mirror-Netzwerk", "desc": "Liefert Pakete mit 10 Gbit/s aus.", "baseCost": 1100000, "baseCps": 7800, "cycleSec": 4.5 },
   { "id": "iso_pipeline", "tier": "Tier 5 · Upstream", "name": "Reproducible ISO Factory", "desc": "Kickstart, COPR und Signatur im Takt.", "baseCost": 4200000, "baseCps": 22000, "cycleSec": 5.2 },
-  { "id": "kernel", "tier": "Tier 5 · Upstream", "name": "Kernel-Maintainer", "desc": "Schickt Patches direkt nach Upstream.", "baseCost": 9500000, "baseCps": 46000, "cycleSec": 6.0 }
+  { "id": "kernel", "tier": "Tier 5 · Upstream", "name": "Kernel-Maintainer", "desc": "Schickt Patches direkt nach Upstream.", "baseCost": 9500000, "baseCps": 46000, "cycleSec": 6.0 },
+  { "id": "kubernetes", "tier": "Tier 6 · Platform Engineering", "name": "Kubernetes-Plattform", "desc": "Orchestriert Workloads über den gesamten Cluster.", "baseCost": 45000000, "baseCps": 180000, "cycleSec": 6.5 },
+  { "id": "observability", "tier": "Tier 6 · Platform Engineering", "name": "Observability-Stack", "desc": "Metriken, Logs und Traces halten alles im Blick.", "baseCost": 180000000, "baseCps": 650000, "cycleSec": 7.0 },
+  { "id": "edge_compute", "tier": "Tier 7 · Global Infrastructure", "name": "Edge-Compute-Netz", "desc": "Bringt Rechenleistung näher an jeden Nutzer.", "baseCost": 850000000, "baseCps": 2400000, "cycleSec": 7.5 },
+  { "id": "global_cdn", "tier": "Tier 7 · Global Infrastructure", "name": "Globales CDN", "desc": "Verteilt Releases weltweit mit minimaler Latenz.", "baseCost": 4000000000, "baseCps": 9000000, "cycleSec": 8.0 },
+  { "id": "gpu_farm", "tier": "Tier 8 · Silicon & Research", "name": "GPU-Compute-Farm", "desc": "Parallelisiert Builds und Simulationen auf tausenden Kernen.", "baseCost": 20000000000, "baseCps": 35000000, "cycleSec": 8.5 },
+  { "id": "research_lab", "tier": "Tier 8 · Silicon & Research", "name": "Silicon Research Lab", "desc": "Entwickelt die nächste Generation eigener Hardware.", "baseCost": 100000000000, "baseCps": 130000000, "cycleSec": 9.0 },
+  { "id": "autonomous_dc", "tier": "Tier 9 · Beyond Infrastructure", "name": "Autonomes Rechenzentrum", "desc": "Optimiert Energie, Kühlung und Workloads selbstständig.", "baseCost": 500000000000, "baseCps": 500000000, "cycleSec": 9.5 },
+  { "id": "orbital_infra", "tier": "Tier 9 · Beyond Infrastructure", "name": "Orbital Infrastructure", "desc": "Stellt Rechenleistung und Netzwerk im Orbit bereit.", "baseCost": 2500000000000, "baseCps": 2000000000, "cycleSec": 10.0 }
 ]

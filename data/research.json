@@ -1,0 +1,122 @@
+[
+  {
+    "id": "r_auto_pipeline",
+    "category": "Automation",
+    "icon": "automation",
+    "name": "Pipeline Orchestration",
+    "desc": "Automatisierte Abläufe steigern die gesamte Commit-Produktion.",
+    "maxLevel": 5,
+    "baseCost": 2,
+    "costStep": 2,
+    "effect": {
+      "type": "production_mult",
+      "perLevel": 0.04
+    },
+    "effectLabel": "+4% Gesamtproduktion je Level"
+  },
+  {
+    "id": "r_auto_offline",
+    "category": "Automation",
+    "icon": "clock",
+    "name": "Autonomous Scheduling",
+    "desc": "Workloads laufen auch ohne aktive Sitzung effizient weiter.",
+    "maxLevel": 5,
+    "baseCost": 3,
+    "costStep": 2,
+    "effect": {
+      "type": "offline_mult",
+      "perLevel": 0.08
+    },
+    "effectLabel": "+8% Offline-Ertrag je Level"
+  },
+  {
+    "id": "r_sec_hardening",
+    "category": "Security",
+    "icon": "shield",
+    "name": "Adaptive Hardening",
+    "desc": "Intelligente Abwehr reduziert die Folgen erfolgreicher Angriffe.",
+    "maxLevel": 5,
+    "baseCost": 2,
+    "costStep": 2,
+    "effect": {
+      "type": "penalty_reduction",
+      "perLevel": 0.015
+    },
+    "effectLabel": "−1,5 Prozentpunkte Malus je Level"
+  },
+  {
+    "id": "r_sec_response",
+    "category": "Security",
+    "icon": "activity",
+    "name": "Incident Response",
+    "desc": "Bessere Reaktionsabläufe erhöhen die Belohnung abgewehrter Angriffe.",
+    "maxLevel": 5,
+    "baseCost": 3,
+    "costStep": 2,
+    "effect": {
+      "type": "hack_reward_mult",
+      "perLevel": 0.1
+    },
+    "effectLabel": "+10% Hack-Belohnung je Level"
+  },
+  {
+    "id": "r_eng_kernel",
+    "category": "Engineering",
+    "icon": "cpu",
+    "name": "Kernel Optimization",
+    "desc": "Optimierte Systempfade steigern die Leistung aller Generatoren.",
+    "maxLevel": 5,
+    "baseCost": 2,
+    "costStep": 2,
+    "effect": {
+      "type": "generator_mult",
+      "perLevel": 0.06
+    },
+    "effectLabel": "+6% Generator-Leistung je Level"
+  },
+  {
+    "id": "r_eng_efficiency",
+    "category": "Engineering",
+    "icon": "sliders",
+    "name": "Resource Efficiency",
+    "desc": "Bessere Ressourcennutzung reduziert den Kostenanstieg neuer Infrastruktur.",
+    "maxLevel": 5,
+    "baseCost": 3,
+    "costStep": 2,
+    "effect": {
+      "type": "cost_growth_reduction",
+      "perLevel": 0.004
+    },
+    "effectLabel": "−0,4 Prozentpunkte Kostenwachstum je Level"
+  },
+  {
+    "id": "r_res_method",
+    "category": "Research",
+    "icon": "flask",
+    "name": "Research Methodology",
+    "desc": "Reproduzierbare Experimente erhöhen die Ausbeute künftiger Forschung.",
+    "maxLevel": 5,
+    "baseCost": 3,
+    "costStep": 3,
+    "effect": {
+      "type": "research_gain",
+      "perLevel": 0.12
+    },
+    "effectLabel": "+12% Forschungspunkte je Level"
+  },
+  {
+    "id": "r_res_compute",
+    "category": "Research",
+    "icon": "network",
+    "name": "Distributed Computing",
+    "desc": "Verteilte Rechenlast verbessert die Effizienz manueller Commits.",
+    "maxLevel": 5,
+    "baseCost": 3,
+    "costStep": 2,
+    "effect": {
+      "type": "click_mult",
+      "perLevel": 0.05
+    },
+    "effectLabel": "+5% Klick-Leistung je Level"
+  }
+]
