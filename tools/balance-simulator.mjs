@@ -166,7 +166,9 @@ function simulate(strategy) {
       // Advance exactly to the next purchase threshold; production is continuous.
       if (cps <= 0) throw new Error('Production stalled before the next purchase.');
       const nextCost = Math.min(...candidates.map(item => item.cost));
-      const wait = Math.max(0, (nextCost - run.balance) / cps);
+      const timeToPurchase = Math.max(0, (nextCost - run.balance) / cps);
+      const timeToPrestige = (THRESHOLD - run.runCommits) / cps;
+      const wait = Math.min(timeToPurchase, timeToPrestige);
       if (!Number.isFinite(wait) || wait <= 0) throw new Error('Invalid simulation time step.');
       run.balance += cps * wait;
       run.runCommits += cps * wait;
