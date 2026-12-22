@@ -48,12 +48,16 @@ function getMaxBuyInfo(gen) {
   const growth = getCostGrowth();
   let amount = 0;
   let total = 0;
-  while (amount < 500) {
+
+  // Cost growth is always at least 1.10, so the loop naturally terminates
+  // for every finite balance. Do not impose an arbitrary 500-unit purchase cap.
+  while (true) {
     const nextCost = Math.floor(gen.baseCost * Math.pow(growth, gen.count + amount));
-    if (total + nextCost > state.commits) break;
+    if (!Number.isFinite(nextCost) || nextCost <= 0 || nextCost > state.commits - total) break;
     total += nextCost;
     amount += 1;
   }
+
   return { amount, total };
 }
 
