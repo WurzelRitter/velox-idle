@@ -30,7 +30,7 @@ function getReleaseTierStars(releaseCount = 0) {
 function getPendingResearchPoints() {
   if (!state || state.runCommits < STAR_THRESHOLD) return 0;
   const highestTier = state.generators.reduce((max, gen) => {
-    const tier = Number(String(gen.tier).match(/Tier (\\d+)/)?.[1] || 1);
+    const tier = Number(String(gen.tier).match(/Tier (\d+)/)?.[1] || 1);
     return gen.count > 0 ? Math.max(max, tier) : max;
   }, 1);
   const scale = Math.max(1, state.runCommits / STAR_THRESHOLD);
