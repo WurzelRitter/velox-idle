@@ -44,6 +44,11 @@ function loadGame() {
     fresh.stars = parsed.schemaVersion >= 3
       ? Math.floor(sanitizeNumber(parsed.stars, 0, 0, 5000))
       : Math.min(Math.floor(sanitizeNumber(parsed.stars, 0, 0)), MAX_MIGRATED_STARS);
+    // Legacy saves only tracked spendable Stars. Preserve their existing bonus
+    // and treat the current balance as the best recoverable lifetime total.
+    fresh.totalStars = parsed.schemaVersion >= 5
+      ? Math.max(fresh.stars, Math.floor(sanitizeNumber(parsed.totalStars, fresh.stars, 0, 5000)))
+      : fresh.stars;
     fresh.releaseCount = Math.floor(sanitizeNumber(parsed.releaseCount, 0, 0, 10000));
     fresh.eventsTriggered = Math.floor(sanitizeNumber(parsed.eventsTriggered, 0, 0, 1e9));
     fresh.hacksDefended = Math.floor(sanitizeNumber(parsed.hacksDefended, 0, 0, 1e9));
@@ -61,16 +66,71 @@ function loadGame() {
     mergeStateWithDefs(fresh);
 
     const now = Date.now();
-    penalties = Array.isArray(parsed.penalties)
+    const savedLastTick = sanitizeNumber(parsed.lastTick, now, 0, now);
+    const cappedSec = Math.min(Math.max(0, (now - savedLastTick) / 1000), 86400);
+    const offlineStart = now - cappedSec * 1000;
+
+    // Keep penalties that were active at any point in the offline interval,
+    // including ones that expired before the player returned.
+    const offlinePenalties = Array.isArray(parsed.penalties)
       ? parsed.penalties
-          .filter(t => typeof t === 'number' && Number.isFinite(t) && t > now && t <= now + PENALTY_DURATION_MS)
+          .filter(t => typeof t === 'number' && Number.isFinite(t) &&
+            t > offlineStart && t <= now + PENALTY_DURATION_MS)
           .slice(0, 6)
       : [];
-    const cappedSec = Math.min(Math.max(0, (now - sanitizeNumber(parsed.lastTick, now, 0, now)) / 1000), 86400);
+
+    // A hacker attack that timed out while the game was closed applies the
+    // normal penalty from its actual expiry time.
+    const savedHack = parsed.runtime?.activeHack;
+    if (savedHack && Number.isFinite(savedHack.endsAt) &&
+        savedHack.endsAt > offlineStart && savedHack.endsAt <= now &&
+        ['click', 'choice'].includes(savedHack.type) &&
+        offlinePenalties.filter(t => t > savedHack.endsAt &&
+          t - PENALTY_DURATION_MS <= savedHack.endsAt).length < 6) {
+      const penaltyExpiry = savedHack.endsAt + PENALTY_DURATION_MS;
+      if (penaltyExpiry > offlineStart && penaltyExpiry <= now + PENALTY_DURATION_MS) {
+        offlinePenalties.push(penaltyExpiry);
+      }
+    }
+
+    penalties = offlinePenalties.filter(t => t > now).slice(0, 6);
     const offlineMult = 1 + getSkillEffectSum('offline_mult', null, fresh);
-    const cps = fresh.generators.reduce((s, g) => s + g.count * g.baseCps * g.upMult * getMilestoneMult(g.count) * fresh.globalMult * (1 + fresh.stars * STAR_BONUS_PER_STAR) * (1 + fresh.achievements.length * 0.02), 0);
+    const cps = fresh.generators.reduce((s, g) =>
+      s + g.count * g.baseCps * g.upMult * getMilestoneMult(g.count) *
+        fresh.globalMult * (1 + fresh.totalStars * STAR_BONUS_PER_STAR) *
+        (1 + fresh.achievements.length * 0.02), 0);
+
+    const savedBoost = parsed.runtime?.activeEvent;
+    const boostEnd = savedBoost?.kind === 'boost' && savedBoost.mult === 3 &&
+      Number.isFinite(savedBoost.endsAt) && savedBoost.endsAt > offlineStart &&
+      savedBoost.endsAt <= savedLastTick + 30000
+        ? savedBoost.endsAt : null;
+    const boostStart = boostEnd === null ? null : boostEnd - 30000;
+    const penaltyStep = Math.max(0.01,
+      BASE_PENALTY_STEP - getSkillEffectSum('penalty_reduction', null, fresh));
+
     if (cappedSec > 10 && cps > 0) {
-      const gained = cps * cappedSec * offlineMult;
+      const boundaries = new Set([offlineStart, now]);
+      if (boostStart > offlineStart && boostStart < now) boundaries.add(boostStart);
+      if (boostEnd > offlineStart && boostEnd < now) boundaries.add(boostEnd);
+      for (const expiry of offlinePenalties) {
+        const penaltyStart = expiry - PENALTY_DURATION_MS;
+        if (penaltyStart > offlineStart && penaltyStart < now) boundaries.add(penaltyStart);
+        if (expiry > offlineStart && expiry < now) boundaries.add(expiry);
+      }
+
+      const points = [...boundaries].sort((a, b) => a - b);
+      let gained = 0;
+      for (let i = 0; i < points.length - 1; i++) {
+        const segmentStart = points[i];
+        const segmentSec = (points[i + 1] - segmentStart) / 1000;
+        const activePenaltyCount = offlinePenalties.filter(t =>
+          t > segmentStart && t - PENALTY_DURATION_MS <= segmentStart).length;
+        const penaltyMult = Math.max(MIN_PENALTY_MULT, 1 - activePenaltyCount * penaltyStep);
+        const eventMult = boostStart !== null && segmentStart >= boostStart && segmentStart < boostEnd ? 3 : 1;
+        gained += cps * segmentSec * offlineMult * penaltyMult * eventMult;
+      }
+      gained = Number.isFinite(gained) ? Math.min(gained, 1e100) : 1e100;
       fresh.commits += gained; fresh.runCommits += gained; fresh.lifetimeCommits += gained;
       fresh.offlineReturns += 1;
       setTimeout(() => {

@@ -236,7 +236,7 @@ function updateUI() {
   setTextCached('rank-display', getCurrentRank());
   setTextCached('version-badge', getVersionLabel(state.releaseCount));
   setTextCached('next-version-label', getVersionLabel(state.releaseCount + 1));
-  setTextCached('stars-count', String(state.stars));
+  setTextCached('stars-count', String(state.totalStars));
   setTextCached('stars-bonus', `(+${getStarBonusPercent()}%)`);
   setTextCached('skill-tab-count', `${state.stars} ★`);
   setTextCached('ach-tab-count', `${state.achievements.length}/${defs.achievements.length}`);

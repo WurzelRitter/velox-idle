@@ -8,8 +8,8 @@ function formatNum(n) {
 }
 
 function getVersionLabel(r) { return r === 0 ? 'v0.1' : r < 9 ? `v0.${r + 1}` : `v${r - 8}.0`; }
-function getStarBonusPercent() { return Math.round(state.stars * STAR_BONUS_PER_STAR * 100); }
-function getStarMult() { return 1 + state.stars * STAR_BONUS_PER_STAR; }
+function getStarBonusPercent() { return Math.round(state.totalStars * STAR_BONUS_PER_STAR * 100); }
+function getStarMult() { return 1 + state.totalStars * STAR_BONUS_PER_STAR; }
 function getAchievementMult() { return 1 + state.achievements.length * 0.02; }
 function getEventMult() { return activeEvent && Date.now() < activeEvent.endsAt ? activeEvent.mult : 1; }
 function getCostGrowth() { return Math.max(1.10, 1.15 - getSkillEffectSum('cost_growth_reduction')); }
