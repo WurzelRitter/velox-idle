@@ -5,7 +5,7 @@ const domCache = {
   genBuyBtns: new Map(),
   genBuyLabels: new Map(),
   tierStats: new Map(),
-  visibleTierSignature: '',
+  nextTierGen: null,
   upBtns: new Map(),
   lastTitle: '',
   lastValues: new Map(),
@@ -16,7 +16,7 @@ function clearDomCache(keepStatic = true) {
   domCache.genBuyBtns.clear();
   domCache.genBuyLabels.clear();
   domCache.tierStats.clear();
-  domCache.visibleTierSignature = '';
+  domCache.nextTierGen = null;
   domCache.upBtns.clear();
   domCache.lastValues.clear();
   if (!keepStatic) {
@@ -175,17 +175,16 @@ function renderGenerators() {
     (index === 0 || groups.get(tier).some(gen => gen.count > 0) ||
       state.commits >= getGenCost(groups.get(tier)[0], 1)) && previouslyOpen.has(tier)
   );
-  domCache.visibleTierSignature = tiers.filter(([tier], index) => {
-    const generators = groups.get(tier);
-    return index === 0 || generators.some(gen => gen.count > 0) ||
-      state.commits >= getGenCost(generators[0], 1);
-  }).map(([tier]) => tier).join('|');
+  domCache.nextTierGen = null;
 
   tiers.forEach(([tier, generators], index) => {
     const owned = generators.reduce((sum, gen) => sum + gen.count, 0);
     const firstCost = getGenCost(generators[0], 1);
     const isVisible = index === 0 || owned > 0 || state.commits >= firstCost;
-    if (!isVisible) return;
+    if (!isVisible) {
+      if (!domCache.nextTierGen) domCache.nextTierGen = generators[0];
+      return;
+    }
 
     const details = document.createElement('details');
     details.className = 'tier-group';
@@ -203,7 +202,6 @@ function renderGenerators() {
       </span>
       <span class="tier-summary-stats mono">
         <span class="tier-owned">${owned} aktiv</span>
-        <span class="tier-cps">${formatNum(generators.reduce((sum, gen) => sum + getGenCps(gen), 0))} / s</span>
       </span>
       <span class="tier-chevron" aria-hidden="true">⌄</span>
     `;
@@ -213,8 +211,7 @@ function renderGenerators() {
     content.className = 'tier-content';
     details.appendChild(content);
     const ownedEl = summary.querySelector('.tier-owned');
-    const cpsEl = summary.querySelector('.tier-cps');
-    domCache.tierStats.set(tier, { ownedEl, cpsEl, generators });
+    domCache.tierStats.set(tier, { ownedEl, generators });
 
     details.addEventListener('toggle', () => {
       if (details.open) renderTierGeneratorCards(details, generators);
@@ -426,28 +423,16 @@ function updateUI() {
     pBtn.classList.toggle('ready', pending > 0);
   }
 
-  const nextVisibleTierSignature = (() => {
-    const groups = new Map();
-    for (const gen of state.generators) {
-      if (!groups.has(gen.tier)) groups.set(gen.tier, []);
-      groups.get(gen.tier).push(gen);
-    }
-    return [...groups.entries()].filter(([tier, generators], index) =>
-      index === 0 || generators.some(gen => gen.count > 0) ||
-      state.commits >= getGenCost(generators[0], 1)
-    ).map(([tier]) => tier).join('|');
-  })();
-  if (nextVisibleTierSignature !== domCache.visibleTierSignature) renderGenerators();
+  if (domCache.nextTierGen && state.commits >= getGenCost(domCache.nextTierGen, 1)) {
+    renderGenerators();
+  }
 
   syncGeneratorBars();
 
-  for (const [tier, refs] of domCache.tierStats) {
+  for (const refs of domCache.tierStats.values()) {
     const owned = refs.generators.reduce((sum, gen) => sum + gen.count, 0);
-    const cps = refs.generators.reduce((sum, gen) => sum + getGenCps(gen), 0);
     const ownedText = `${owned} aktiv`;
-    const cpsText = `${formatNum(cps)} / s`;
     if (refs.ownedEl && refs.ownedEl.textContent !== ownedText) refs.ownedEl.textContent = ownedText;
-    if (refs.cpsEl && refs.cpsEl.textContent !== cpsText) refs.cpsEl.textContent = cpsText;
   }
 
   for (const gen of state.generators) {
