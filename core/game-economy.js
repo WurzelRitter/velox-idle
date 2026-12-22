@@ -12,19 +12,30 @@ function getStarBonusPercent() { return Math.round(state.totalStars * STAR_BONUS
 function getStarMult() { return 1 + state.totalStars * STAR_BONUS_PER_STAR; }
 function getAchievementMult() { return 1 + state.achievements.length * 0.02; }
 function getEventMult() { return activeEvent && Date.now() < activeEvent.endsAt ? activeEvent.mult : 1; }
-function getCostGrowth() { return Math.max(1.10, 1.15 - getSkillEffectSum('cost_growth_reduction')); }
+function getCostGrowth() { return Math.max(1.10, 1.15 - getSkillEffectSum('cost_growth_reduction') - getResearchEffectSum('cost_growth_reduction')); }
 
 function getPenaltyMult() {
   const now = Date.now();
   penalties = penalties.filter(t => t > now);
   if (!penalties.length) return 1;
-  const perStackLoss = Math.max(0.01, BASE_PENALTY_STEP - getSkillEffectSum('penalty_reduction'));
+  const perStackLoss = Math.max(0.01, BASE_PENALTY_STEP - getSkillEffectSum('penalty_reduction') - getResearchEffectSum('penalty_reduction'));
   return Math.max(MIN_PENALTY_MULT, 1 - penalties.length * perStackLoss);
 }
 
 function getReleaseTierStars(releaseCount = 0) {
   const nextStep = Math.max(1, (Number(releaseCount) || 0) + 1);
   return Math.min(MAX_STARS_PER_RELEASE, nextStep);
+}
+
+function getPendingResearchPoints() {
+  if (!state || state.runCommits < STAR_THRESHOLD) return 0;
+  const highestTier = state.generators.reduce((max, gen) => {
+    const tier = Number(String(gen.tier).match(/Tier (\\d+)/)?.[1] || 1);
+    return gen.count > 0 ? Math.max(max, tier) : max;
+  }, 1);
+  const scale = Math.max(1, state.runCommits / STAR_THRESHOLD);
+  const base = Math.min(8, 1 + Math.floor(highestTier / 3) + Math.floor(Math.log10(scale)));
+  return Math.max(1, Math.floor(base * (1 + getResearchEffectSum('research_gain'))));
 }
 
 function getPendingStars() {
@@ -72,7 +83,8 @@ function getGenPurchaseInfo(gen) {
 }
 
 function getGenCps(gen) {
-  return gen.count * gen.baseCps * gen.upMult * getMilestoneMult(gen.count) * state.globalMult * getStarMult() * getAchievementMult() * getEventMult() * getPenaltyMult();
+  const researchMult = 1 + getResearchEffectSum('production_mult') + getResearchEffectSum('generator_mult');
+  return gen.count * gen.baseCps * gen.upMult * getMilestoneMult(gen.count) * state.globalMult * researchMult * getStarMult() * getAchievementMult() * getEventMult() * getPenaltyMult();
 }
 
 function getTotalCps() { return state.generators.reduce((s, g) => s + getGenCps(g), 0); }
