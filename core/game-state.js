@@ -1,11 +1,12 @@
 function createFreshState(keepMeta = null) {
   const skills = keepMeta && keepMeta.skills ? { ...keepMeta.skills } : {};
   return {
-    schemaVersion: 4,
+    schemaVersion: 5,
     commits: 0,
     runCommits: 0,
     lifetimeCommits: keepMeta ? keepMeta.lifetimeCommits : 0,
     stars: keepMeta ? keepMeta.stars : 0,
+    totalStars: keepMeta ? (keepMeta.totalStars ?? keepMeta.stars ?? 0) : 0,
     releaseCount: keepMeta ? keepMeta.releaseCount : 0,
     eventsTriggered: keepMeta ? keepMeta.eventsTriggered : 0,
     hacksDefended: keepMeta ? keepMeta.hacksDefended : 0,
