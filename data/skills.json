@@ -2,5 +2,7 @@
   { "id": "s_headstart", "name": "Headstart: Bash", "desc": "Startet nach jedem Release mit +5 Bash-Skripten pro Level.", "maxLevel": 10, "baseCost": 2, "costStep": 2, "effect": { "type": "headstart_gen", "target": "script", "perLevel": 5 } },
   { "id": "s_firewall", "name": "Firewall-Hardening", "desc": "Jeder Hacker-Malus wirkt 1% schwächer pro Level.", "maxLevel": 6, "baseCost": 3, "costStep": 3, "effect": { "type": "penalty_reduction", "perLevel": 0.01 } },
   { "id": "s_discount", "name": "Schlanke Infra", "desc": "Senkt den Kostenanstieg der Generatoren leicht pro Level.", "maxLevel": 4, "baseCost": 8, "costStep": 8, "effect": { "type": "cost_growth_reduction", "perLevel": 0.01 } },
-  { "id": "s_offline", "name": "Offline-Overclock", "desc": "Erhöht deinen Offline-Ertrag um +10% pro Level.", "maxLevel": 5, "baseCost": 4, "costStep": 4, "effect": { "type": "offline_mult", "perLevel": 0.10 } }
+  { "id": "s_offline", "name": "Offline-Overclock", "desc": "Erhöht deinen Offline-Ertrag um +10% pro Level.", "maxLevel": 5, "baseCost": 4, "costStep": 4, "effect": { "type": "offline_mult", "perLevel": 0.10 } },
+  { "id": "s_headstart_cron", "name": "Headstart: Cron", "desc": "Startet nach jedem Release mit +2 Cronjobs pro Level.", "maxLevel": 5, "baseCost": 5, "costStep": 5, "effect": { "type": "headstart_gen", "target": "cron", "perLevel": 2 } },
+  { "id": "s_offline_deep", "name": "Snapper-Retention", "desc": "Erhöht deinen Offline-Ertrag zusätzlich um +15% pro Level.", "maxLevel": 4, "baseCost": 7, "costStep": 6, "effect": { "type": "offline_mult", "perLevel": 0.15 } }
 ]

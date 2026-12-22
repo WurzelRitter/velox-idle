@@ -1,6 +1,7 @@
 [
   { "type": "click", "title": "SSH Brute-Force", "desc": "Botnet hämmert auf Port 22. Schnell patchen!", "clicks": 6, "durationSec": 13 },
   { "type": "click", "title": "Supply-Chain-Inject", "desc": "Verdächtiges Paket im Mirror erkannt.", "clicks": 8, "durationSec": 14 },
+  { "type": "click", "title": "Credential Stuffing", "desc": "Login-Welle auf dem Edge-Gateway abfangen.", "clicks": 10, "durationSec": 14 },
   {
     "type": "choice",
     "title": "Firewall-Alarm: Port 22",
@@ -32,6 +33,39 @@
       { "label": "ACME / Certbot renew", "ok": true },
       { "label": "HTTPS komplett abschalten", "ok": false },
       { "label": "DNS-Cache löschen", "ok": false }
+    ]
+  },
+  {
+    "type": "choice",
+    "title": "Rogue ACME Challenge",
+    "desc": "Verdächtige Domain-Validierung für ein Wildcard-Zertifikat.",
+    "durationSec": 16,
+    "options": [
+      { "label": "DNS-TXT rotieren & abbrechen", "ok": true },
+      { "label": "Zertifikat blind verlängern", "ok": false },
+      { "label": "OCSP-Stapling abschalten", "ok": false }
+    ]
+  },
+  {
+    "type": "choice",
+    "title": "LDAP-Bind-Flood",
+    "desc": "Verzeichnisdienst bekommt tausende fehlerhafte Binds.",
+    "durationSec": 15,
+    "options": [
+      { "label": "Rate-Limit & IP-Block setzen", "ok": true },
+      { "label": "Anonymen Bind erlauben", "ok": false },
+      { "label": "Replikation abschalten", "ok": false }
+    ]
+  },
+  {
+    "type": "choice",
+    "title": "Stale CIFS Mount",
+    "desc": "Backup-Share hängt mit blockierten Locks.",
+    "durationSec": 16,
+    "options": [
+      { "label": "Session trennen & Lock prüfen", "ok": true },
+      { "label": "Share auf 777 öffnen", "ok": false },
+      { "label": "Backup-Job blind killen", "ok": false }
     ]
   }
 ]

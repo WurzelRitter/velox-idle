@@ -2,9 +2,15 @@
   { "id": "a_first_commit", "name": "Hello World", "desc": "Erreiche 100 Lifetime-Commits.", "rule": { "metric": "lifetimeCommits", "op": ">=", "value": 100 } },
   { "id": "a_scripts_100", "name": "Shell-Meister", "desc": "Besitze 100 Bash-Skripte.", "rule": { "metric": "genCount", "target": "script", "op": ">=", "value": 100 } },
   { "id": "a_homelab", "name": "Homelab steht", "desc": "Besitze mindestens 1 Mini-Server (NUC).", "rule": { "metric": "genCount", "target": "nuc", "op": ">=", "value": 1 } },
+  { "id": "a_containers_50", "name": "Compose-Architekt", "desc": "Betreibe 50 Docker-Container.", "rule": { "metric": "genCount", "target": "container", "op": ">=", "value": 50 } },
   { "id": "a_100k", "name": "Six Figures", "desc": "Erreiche 100 K Lifetime-Commits.", "rule": { "metric": "lifetimeCommits", "op": ">=", "value": 100000 } },
   { "id": "a_prestige", "name": "Release Manager", "desc": "Veröffentliche dein erstes Major Release.", "rule": { "metric": "releaseCount", "op": ">=", "value": 1 } },
+  { "id": "a_release_5", "name": "Rolling Release", "desc": "Veröffentliche 5 Major Releases.", "rule": { "metric": "releaseCount", "op": ">=", "value": 5 } },
   { "id": "a_event", "name": "Hotfix Hero", "desc": "Löse mindestens ein Event aus.", "rule": { "metric": "eventsTriggered", "op": ">=", "value": 1 } },
+  { "id": "a_events_25", "name": "Change-Freeze-Profi", "desc": "Löse 25 Events aus.", "rule": { "metric": "eventsTriggered", "op": ">=", "value": 25 } },
   { "id": "a_hack_defend", "name": "Blue Team", "desc": "Wehre erfolgreich ein Hacker-Event ab.", "rule": { "metric": "hacksDefended", "op": ">=", "value": 1 } },
-  { "id": "a_10m", "name": "Infra-Legende", "desc": "Erreiche 10 M Lifetime-Commits.", "rule": { "metric": "lifetimeCommits", "op": ">=", "value": 10000000 } }
+  { "id": "a_hacks_10", "name": "SOC im Alleingang", "desc": "Wehre 10 Hacker-Events ab.", "rule": { "metric": "hacksDefended", "op": ">=", "value": 10 } },
+  { "id": "a_offline_3", "name": "Nachtschicht im Rack", "desc": "Kehre 3-mal per Offline-Return zurück.", "rule": { "metric": "offlineReturns", "op": ">=", "value": 3 } },
+  { "id": "a_10m", "name": "Infra-Legende", "desc": "Erreiche 10 M Lifetime-Commits.", "rule": { "metric": "lifetimeCommits", "op": ">=", "value": 10000000 } },
+  { "id": "a_1b", "name": "Upstream-Gott", "desc": "Erreiche 1 Mrd. Lifetime-Commits.", "rule": { "metric": "lifetimeCommits", "op": ">=", "value": 1000000000 } }
 ]

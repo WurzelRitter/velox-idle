@@ -3,8 +3,12 @@
   { "id": "cron", "tier": "Tier 1 · Dev", "name": "Cronjob", "desc": "Läuft pünktlich, auch ohne Kaffee.", "baseCost": 90, "baseCps": 2.5, "cycleSec": 1.3 },
   { "id": "container", "tier": "Tier 2 · Homelab", "name": "Docker-Container", "desc": "Isoliert, reproduzierbar, schlank.", "baseCost": 550, "baseCps": 12, "cycleSec": 1.7 },
   { "id": "nuc", "tier": "Tier 2 · Homelab", "name": "Mini-Server (NUC)", "desc": "Summt leise im Flur und trägt das Lab.", "baseCost": 3400, "baseCps": 58, "cycleSec": 2.2 },
+  { "id": "semaphore", "tier": "Tier 2 · Homelab", "name": "Ansible Semaphore", "desc": "Startet Playbooks per Klick statt SSH-Orgien.", "baseCost": 11500, "baseCps": 165, "cycleSec": 2.5 },
   { "id": "pipeline", "tier": "Tier 3 · Enterprise", "name": "CI/CD Pipeline", "desc": "Baut und signiert ISOs vollautomatisch.", "baseCost": 22000, "baseCps": 290, "cycleSec": 2.8 },
+  { "id": "storagebox", "tier": "Tier 3 · Enterprise", "name": "Storagebox CIFS-Mount", "desc": "Terabytes an Snapshots sicher ausgelagert.", "baseCost": 72000, "baseCps": 760, "cycleSec": 3.2 },
   { "id": "proxmox", "tier": "Tier 3 · Enterprise", "name": "Proxmox HA-Cluster", "desc": "Zwei Nodes, QDevice und ruhiger Schlaf.", "baseCost": 150000, "baseCps": 1450, "cycleSec": 3.6 },
+  { "id": "idp", "tier": "Tier 4 · Global", "name": "Identity-Provider-Cluster", "desc": "Kerberos und Token-Fluss für alle Dienste.", "baseCost": 480000, "baseCps": 3900, "cycleSec": 4.0 },
   { "id": "mirror", "tier": "Tier 4 · Global", "name": "EU Mirror-Netzwerk", "desc": "Liefert Pakete mit 10 Gbit/s aus.", "baseCost": 1100000, "baseCps": 7800, "cycleSec": 4.5 },
-  { "id": "kernel", "tier": "Tier 4 · Global", "name": "Kernel-Maintainer", "desc": "Schickt Patches direkt nach Upstream.", "baseCost": 9500000, "baseCps": 46000, "cycleSec": 6.0 }
+  { "id": "iso_pipeline", "tier": "Tier 5 · Upstream", "name": "Reproducible ISO Factory", "desc": "Kickstart, COPR und Signatur im Takt.", "baseCost": 4200000, "baseCps": 22000, "cycleSec": 5.2 },
+  { "id": "kernel", "tier": "Tier 5 · Upstream", "name": "Kernel-Maintainer", "desc": "Schickt Patches direkt nach Upstream.", "baseCost": 9500000, "baseCps": 46000, "cycleSec": 6.0 }
 ]
