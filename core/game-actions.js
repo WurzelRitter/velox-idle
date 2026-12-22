@@ -276,7 +276,7 @@ function doPrestige() {
 
   openConfirmModal({
     title: `Major Release ${nextVer}`,
-    desc: 'Commits, Generatoren und Upgrades werden für das neue Release zurückgesetzt. Stars, Skilltree und Achievements bleiben erhalten.',
+    desc: 'Commits, Generatoren und Upgrades werden für das neue Release zurückgesetzt. Stars, Skilltree, Forschung und Achievements bleiben erhalten.',
     stats: [
       { label: 'Neue Stars', value: `+${pending} ★`, color: '#fcd34d' },
       { label: 'Forschungspunkte', value: `+${getPendingResearchPoints()} RP`, color: '#6ee7b7' },
