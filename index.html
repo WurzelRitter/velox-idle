@@ -45,6 +45,39 @@
     </div>
   </header>
 
+  <div class="live-alerts">
+        <div id="event-banner" class="banner event hidden">
+                <div>
+                  <div id="event-title" class="mono" style="font-weight:700;color:#fcd34d"></div>
+                  <div id="event-desc" style="color:#e4e4e7;margin-top:2px"></div>
+                </div>
+                <button id="event-action" class="event-btn mono" data-action="trigger-event">Aktivieren</button>
+              </div>
+        
+              <div id="hack-banner" class="banner hack hidden">
+                <div style="flex:1;min-width:0;width:100%">
+                  <div class="hack-head mono">
+                    <span id="hack-title" style="font-weight:700;color:#fca5a5"></span>
+                    <span id="hack-timer" class="hack-timer tabular"></span>
+                  </div>
+                  <div id="hack-desc" style="color:#fecaca;margin-top:2px"></div>
+                  <div class="hack-bar-track">
+                    <div id="hack-bar-fill" class="hack-bar-fill"></div>
+                  </div>
+                  <div id="hack-choices" class="hack-choices hidden"></div>
+                </div>
+                <button id="hack-btn" class="hack-btn mono" data-action="defend-hack">Patch (0/5)</button>
+              </div>
+        
+              <div id="offline-banner" class="banner offline hidden">
+                <div>
+                  <div class="mono" style="font-weight:700;color:#6ee7b7;margin-bottom:2px">Während du weg warst...</div>
+                  <div id="offline-text" class="mono" style="opacity:0.88"></div>
+                </div>
+                <button class="btn" data-action="dismiss-offline">×</button>
+              </div>
+        </div>
+
   <main class="wrap">
     <section class="col">
       <div class="card hero">
@@ -96,40 +129,8 @@
     </section>
 
     <section class="col">
-      <div class="infra-sticky-stack">
-        <div class="live-alerts">
-        <div id="event-banner" class="banner event hidden">
-                <div>
-                  <div id="event-title" class="mono" style="font-weight:700;color:#fcd34d"></div>
-                  <div id="event-desc" style="color:#e4e4e7;margin-top:2px"></div>
-                </div>
-                <button id="event-action" class="event-btn mono" data-action="trigger-event">Aktivieren</button>
-              </div>
         
-              <div id="hack-banner" class="banner hack hidden">
-                <div style="flex:1;min-width:0;width:100%">
-                  <div class="hack-head mono">
-                    <span id="hack-title" style="font-weight:700;color:#fca5a5"></span>
-                    <span id="hack-timer" class="hack-timer tabular"></span>
-                  </div>
-                  <div id="hack-desc" style="color:#fecaca;margin-top:2px"></div>
-                  <div class="hack-bar-track">
-                    <div id="hack-bar-fill" class="hack-bar-fill"></div>
-                  </div>
-                  <div id="hack-choices" class="hack-choices hidden"></div>
-                </div>
-                <button id="hack-btn" class="hack-btn mono" data-action="defend-hack">Patch (0/5)</button>
-              </div>
-        
-              <div id="offline-banner" class="banner offline hidden">
-                <div>
-                  <div class="mono" style="font-weight:700;color:#6ee7b7;margin-bottom:2px">Während du weg warst...</div>
-                  <div id="offline-text" class="mono" style="opacity:0.88"></div>
-                </div>
-                <button class="btn" data-action="dismiss-offline">×</button>
-              </div>
-        </div>
-        <div class="section-head infra-toolbar">
+      <div class="section-head">
         <div class="tab-group mono">
           <button id="tab-infra" class="tab-btn active" data-tab="infra">Infrastruktur</button>
           <button id="tab-skills" class="tab-btn" data-tab="skills">
@@ -149,7 +150,6 @@
         </div>
       </div>
 
-      </div>
 
       <div id="generators-list" class="gen-list"></div>
 
