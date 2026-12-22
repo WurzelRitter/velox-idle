@@ -7,10 +7,11 @@
  *
  * The model treats manual clicking as a configurable continuous input and
  * excludes random events, hacks, penalties, offline rewards and achievements.
- * CLICK_RATE is the assumed manual clicks per second (default: 2; set to 0 for
- * passive-only runs). BOOTSTRAP_COMMITS optionally seeds each release with
- * already-earned commits; this seed's clicking time is excluded. The model
- * tracks clicks, passive production, upgrades, milestones, prestige and Stars.
+ * CLICK_RATE sets manual clicks per second (default: 2). For a comparison
+ * matrix, use CLICK_RATES=0,0.5,2,5. A zero-click run needs BOOTSTRAP_COMMITS
+ * to fund the first generator; time spent earning that seed is excluded.
+ * The model tracks clicks, passive production, upgrades, milestones, prestige
+ * and Stars.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,16 +25,17 @@ const THRESHOLD = config.starThreshold;
 const MAX_RELEASES = Number(process.env.RELEASES || 20);
 const MAX_STEPS = 2_000_000;
 const STRATEGIES = ['roi', 'generator-first', 'upgrade-first'];
-const CLICK_RATE = Number(process.env.CLICK_RATE ?? 2);
+const rawClickRates = process.env.CLICK_RATES ?? process.env.CLICK_RATE ?? '2';
+const CLICK_RATES = rawClickRates.split(',').map(value => Number(value.trim()));
 const BOOTSTRAP_COMMITS = Number(process.env.BOOTSTRAP_COMMITS ?? 0);
-if (!Number.isFinite(CLICK_RATE) || CLICK_RATE < 0) {
-  throw new Error('CLICK_RATE must be a finite, non-negative number.');
+if (!CLICK_RATES.length || CLICK_RATES.some(rate => !Number.isFinite(rate) || rate < 0)) {
+  throw new Error('CLICK_RATE(S) must contain finite, non-negative numbers.');
 }
 if (!Number.isFinite(BOOTSTRAP_COMMITS) || BOOTSTRAP_COMMITS < 0) {
   throw new Error('BOOTSTRAP_COMMITS must be a finite, non-negative number.');
 }
-if (CLICK_RATE === 0 && BOOTSTRAP_COMMITS === 0) {
-  throw new Error('No starting production: set CLICK_RATE above 0 or provide BOOTSTRAP_COMMITS.');
+if (CLICK_RATES.some(rate => rate === 0) && BOOTSTRAP_COMMITS === 0) {
+  throw new Error('A zero-click scenario needs BOOTSTRAP_COMMITS to fund the first generator.');
 }
 
 function readJson(relativePath) {
@@ -90,8 +92,10 @@ function generatorCps(gen, run) {
     run.globalMult * starMult(run);
 }
 
+let activeClickRate = 0;
+
 function clickCps(run) {
-  return run.clickPower * CLICK_RATE * run.globalMult * starMult(run);
+  return run.clickPower * activeClickRate * run.globalMult * starMult(run);
 }
 
 function totalCps(run) {
@@ -168,7 +172,8 @@ function buy(run, candidate) {
   }
 }
 
-function simulate(strategy) {
+function simulate(strategy, clickRate) {
+  activeClickRate = clickRate;
   let totalStars = 0;
   let lifetimeSeconds = 0;
   const releases = [];
@@ -234,24 +239,29 @@ function format(value, digits = 2) {
   return Number(value).toLocaleString('en-US', { maximumFractionDigits: digits });
 }
 
-for (const strategy of STRATEGIES) {
-  const result = simulate(strategy);
-  console.log('\n=== ' + strategy.toUpperCase() + ' ===');
-  console.log(`Manual input: ${format(CLICK_RATE)} clicks/s · Bootstrap: ${format(BOOTSTRAP_COMMITS)} commits/release`);
-  console.log('Release | Run hours | Total hours | Stars | Bonus | End CPS | Upgrades');
-  for (const row of result.releases) {
-    console.log([
-      String(row.release).padStart(7),
-      format(row.seconds / 3600).padStart(10),
-      format(row.cumulativeHours).padStart(12),
-      String(row.totalStars).padStart(5),
-      (format(row.permanentBonusPct, 0) + '%').padStart(6),
-      format(row.endCps).padStart(10),
-      row.upgrades.length + '/' + upgradesDef.filter(item => item.type !== 'click').length,
-    ].join(' | '));
-    console.log('  Buys: ' +
-      Object.entries(row.purchases.generators).map(([id, count]) => `${id} ×${count}`).join(', ') +
-      ' | Upgrades: ' + (row.purchases.upgrades.join(', ') || 'none'));
+for (const clickRate of CLICK_RATES) {
+  console.log('\n########################################');
+  console.log(`CLICK RATE: ${format(clickRate)} clicks/s · Bootstrap: ${format(BOOTSTRAP_COMMITS)} commits/release`);
+  console.log('########################################');
+
+  for (const strategy of STRATEGIES) {
+    const result = simulate(strategy, clickRate);
+    console.log('\n=== ' + strategy.toUpperCase() + ' ===');
+    console.log('Release | Run hours | Total hours | Stars | Bonus | End CPS | Upgrades');
+    for (const row of result.releases) {
+      console.log([
+        String(row.release).padStart(7),
+        format(row.seconds / 3600).padStart(10),
+        format(row.cumulativeHours).padStart(12),
+        String(row.totalStars).padStart(5),
+        (format(row.permanentBonusPct, 0) + '%').padStart(6),
+        format(row.endCps).padStart(10),
+        row.upgrades.length + '/' + upgradesDef.filter(item => item.type !== 'click').length,
+      ].join(' | '));
+      console.log('  Buys: ' +
+        Object.entries(row.purchases.generators).map(([id, count]) => `${id} ×${count}`).join(', ') +
+        ' | Upgrades: ' + (row.purchases.upgrades.join(', ') || 'none'));
+    }
+    console.log('Total simulated time to ' + MAX_RELEASES + ' releases: ' + format(result.lifetimeHours) + ' h');
   }
-  console.log('Total simulated time to ' + MAX_RELEASES + ' releases: ' + format(result.lifetimeHours) + ' h');
 }
