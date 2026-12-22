@@ -169,16 +169,17 @@ function simulate(strategy) {
       const candidates = purchaseCandidates(run);
       if (!candidates.length) throw new Error('No productive purchase candidate remains.');
 
-      const affordable = candidates.filter(item => item.cost <= run.balance);
-      if (affordable.length) {
-        buy(run, chooseCandidate(affordable, strategy));
+      // Let the strategy choose its next target before advancing time. Waiting
+      // only for the cheapest affordable item would make all strategies identical.
+      const candidate = chooseCandidate(candidates, strategy);
+      if (candidate.cost <= run.balance) {
+        buy(run, candidate);
         continue;
       }
 
-      // Advance exactly to the next purchase threshold; production is continuous.
+      // Advance to the selected purchase threshold, or prestige if it comes first.
       if (cps <= 0) throw new Error('Production stalled before the next purchase.');
-      const nextCost = Math.min(...candidates.map(item => item.cost));
-      const timeToPurchase = Math.max(0, (nextCost - run.balance) / cps);
+      const timeToPurchase = (candidate.cost - run.balance) / cps;
       const timeToPrestige = (THRESHOLD - run.runCommits) / cps;
       const wait = Math.min(timeToPurchase, timeToPrestige);
       if (!Number.isFinite(wait) || wait <= 0) throw new Error('Invalid simulation time step.');
