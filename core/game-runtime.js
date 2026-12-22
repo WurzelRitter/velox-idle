@@ -36,18 +36,18 @@ function loadGame() {
     const parsed = JSON.parse(raw);
     restoreRuntimeState(parsed.runtime);
     const fresh = createFreshState();
-    fresh.commits = sanitizeNumber(parsed.commits, 0, 0);
-    fresh.lifetimeCommits = sanitizeNumber(parsed.lifetimeCommits ?? parsed.totalCommits, 0, 0);
+    fresh.commits = sanitizeNumber(parsed.commits, 0, 0, 1e100);
+    fresh.lifetimeCommits = sanitizeNumber(parsed.lifetimeCommits ?? parsed.totalCommits, 0, 0, 1e100);
     fresh.runCommits = parsed.schemaVersion >= 3
-      ? sanitizeNumber(parsed.runCommits, 0, 0)
+      ? sanitizeNumber(parsed.runCommits, 0, 0, 1e100)
       : Math.min(fresh.commits, STAR_THRESHOLD * 2);
     fresh.stars = parsed.schemaVersion >= 3
       ? Math.floor(sanitizeNumber(parsed.stars, 0, 0, 5000))
       : Math.min(Math.floor(sanitizeNumber(parsed.stars, 0, 0)), MAX_MIGRATED_STARS);
     fresh.releaseCount = Math.floor(sanitizeNumber(parsed.releaseCount, 0, 0, 10000));
-    fresh.eventsTriggered = Math.floor(sanitizeNumber(parsed.eventsTriggered, 0, 0));
-    fresh.hacksDefended = Math.floor(sanitizeNumber(parsed.hacksDefended, 0, 0));
-    fresh.offlineReturns = Math.floor(sanitizeNumber(parsed.offlineReturns, 0, 0));
+    fresh.eventsTriggered = Math.floor(sanitizeNumber(parsed.eventsTriggered, 0, 0, 1e9));
+    fresh.hacksDefended = Math.floor(sanitizeNumber(parsed.hacksDefended, 0, 0, 1e9));
+    fresh.offlineReturns = Math.floor(sanitizeNumber(parsed.offlineReturns, 0, 0, 1e9));
     const knownAchievementIds = new Set(defs.achievements.map(def => def.id));
     fresh.achievements = Array.isArray(parsed.achievements)
       ? [...new Set(parsed.achievements.filter(id => typeof id === 'string' && knownAchievementIds.has(id)))]
