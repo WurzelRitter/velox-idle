@@ -5,10 +5,12 @@
  * Run from the repository root:
  *   node tools/balance-simulator.mjs
  *
- * The model intentionally excludes manual clicks, random events, hacks,
- * penalties, offline rewards and achievements. It models passive generator
- * production, generator milestones, one-time non-click upgrades, prestige,
- * and permanent Star production bonuses using the live game definitions.
+ * The model excludes click timing, random events, hacks, penalties, offline
+ * rewards and achievements. To get passive production started, each run is
+ * seeded with enough manual commits to buy the first generator; those commits
+ * count toward prestige but their clicking time is not included. Set
+ * BOOTSTRAP_COMMITS to override that starting amount. The model then tracks
+ * passive production, milestones, non-click upgrades, prestige and Star bonuses.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,6 +24,12 @@ const THRESHOLD = config.starThreshold;
 const MAX_RELEASES = Number(process.env.RELEASES || 20);
 const MAX_STEPS = 2_000_000;
 const STRATEGIES = ['roi', 'generator-first', 'upgrade-first'];
+const BOOTSTRAP_COMMITS = Number(
+  process.env.BOOTSTRAP_COMMITS ?? generatorsDef[0]?.baseCost ?? 0,
+);
+if (!Number.isFinite(BOOTSTRAP_COMMITS) || BOOTSTRAP_COMMITS < 0) {
+  throw new Error('BOOTSTRAP_COMMITS must be a finite, non-negative number.');
+}
 
 function readJson(relativePath) {
   return JSON.parse(fs.readFileSync(path.join(ROOT, relativePath), 'utf8'));
@@ -57,8 +65,8 @@ function pendingStars(runCommits, releaseCount) {
 
 function makeRun(totalStars) {
   return {
-    balance: 0,
-    runCommits: 0,
+    balance: BOOTSTRAP_COMMITS,
+    runCommits: BOOTSTRAP_COMMITS,
     globalMult: 1,
     totalStars,
     generators: generatorsDef.map(def => ({ ...def, count: 0, upMult: 1 })),
@@ -148,6 +156,8 @@ function simulate(strategy) {
 
   for (let release = 0; release < MAX_RELEASES; release += 1) {
     const run = makeRun(totalStars);
+    // Bootstrap clicks are represented as starting commits, not elapsed time.
+    cumulativeLifetimeCommits += BOOTSTRAP_COMMITS;
     const startSeconds = lifetimeSeconds;
     let steps = 0;
 
