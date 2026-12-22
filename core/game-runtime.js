@@ -152,7 +152,7 @@ function loadGame() {
 function resetGame() {
   openConfirmModal({
     title: 'Hard Reset bestätigen',
-    desc: 'Löscht den kompletten lokalen Spielstand inklusive Stars, Skilltree und Achievements unwiderruflich.',
+    desc: 'Löscht den kompletten lokalen Spielstand inklusive Stars, Skilltree, Forschung und Achievements unwiderruflich.',
     stats: [
       { label: 'Aktueller Stand', value: `${state.stars} ★ · ${state.achievements.length} Ach.`, color: '#fca5a5' },
       { label: 'Wirkung', value: 'Komplett leer', color: '#f87171' },
