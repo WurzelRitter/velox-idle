@@ -311,46 +311,73 @@ function getRuntimeSnapshot() {
 }
 
 function restoreRuntimeState(runtime, now = Date.now()) {
-  const validTime = (value, fallback) =>
-    typeof value === 'number' && Number.isFinite(value) &&
-    value >= now - 86400000 && value <= now + 86400000 ? value : fallback;
+  const validTime = (value, fallback, allowPast = true) => {
+    if (typeof value !== 'number' || !Number.isFinite(value) ||
+        value < now - (allowPast ? 86400000 : 0) || value > now + 86400000) return fallback;
+    return value;
+  };
 
-  activeEvent = runtime?.activeEvent?.kind === 'boost' &&
-    Number.isFinite(runtime.activeEvent.mult) && Number.isFinite(runtime.activeEvent.endsAt) &&
-    runtime.activeEvent.endsAt > now
-      ? { kind: 'boost', mult: sanitizeNumber(runtime.activeEvent.mult, 1, 1, 10), endsAt: validTime(runtime.activeEvent.endsAt, now) }
-      : null;
+  activeEvent = null;
+  pendingEvent = null;
+  activeHack = null;
+  hackResolved = false;
 
-  if (runtime?.pendingEvent?.kind === 'boost') {
-    pendingEvent = { kind: 'boost', mult: sanitizeNumber(runtime.pendingEvent.mult, 3, 1, 10), durationSec: sanitizeNumber(runtime.pendingEvent.durationSec, 30, 1, 300) };
-  } else if (runtime?.pendingEvent?.kind === 'bounty') {
-    pendingEvent = { kind: 'bounty', bonus: sanitizeNumber(runtime.pendingEvent.bonus, 100, 0, Number.MAX_SAFE_INTEGER) };
-  } else pendingEvent = null;
+  const event = runtime?.activeEvent;
+  if (event?.kind === 'boost' && Number.isFinite(event.mult) &&
+      Number.isFinite(event.endsAt) && event.mult >= 1 && event.mult <= 10 &&
+      event.mult === 3 && event.endsAt > now && event.endsAt <= now + 86400000) {
+    activeEvent = { kind: 'boost', mult: event.mult, endsAt: event.endsAt };
+  }
+
+  const pending = runtime?.pendingEvent;
+  if (!activeEvent && pending?.kind === 'boost' && pending.mult === 3 && pending.durationSec === 30) {
+    pendingEvent = {
+      kind: 'boost',
+      mult: 3,
+      durationSec: 30,
+    };
+  } else if (!activeEvent && pending?.kind === 'bounty' && Number.isFinite(pending.bonus)) {
+    pendingEvent = {
+      kind: 'bounty',
+      bonus: sanitizeNumber(pending.bonus, 100, 0, Number.MAX_SAFE_INTEGER),
+    };
+  }
 
   nextEventAt = validTime(runtime?.nextEventAt, now + 45000);
 
   const hack = runtime?.activeHack;
-  if (hack?.type === 'click' && Number.isFinite(hack.endsAt) && Number.isFinite(hack.totalMs) &&
-      Number.isFinite(hack.clicksNeeded) && Number.isFinite(hack.clicksDone)) {
-    activeHack = {
-      type: 'click',
-      clicksDone: Math.floor(sanitizeNumber(hack.clicksDone, 0, 0, 1000)),
-      clicksNeeded: Math.floor(sanitizeNumber(hack.clicksNeeded, 6, 1, 1000)),
-      totalMs: sanitizeNumber(hack.totalMs, 13000, 1000, 300000),
-      endsAt: validTime(hack.endsAt, now),
-    };
-  } else if (hack?.type === 'choice' && Array.isArray(hack.options) && hack.options.length > 0 &&
-      hack.options.length <= 20 && Number.isFinite(hack.endsAt) && Number.isFinite(hack.totalMs)) {
-    activeHack = {
-      type: 'choice',
-      options: hack.options.filter(opt => opt && typeof opt.label === 'string').map(opt => ({ label: opt.label.slice(0, 200), ok: Boolean(opt.ok) })),
-      totalMs: sanitizeNumber(hack.totalMs, 15000, 1000, 300000),
-      endsAt: validTime(hack.endsAt, now),
-    };
-    if (!activeHack.options.length) activeHack = null;
-  } else activeHack = null;
+  if (hack?.type === 'click' && Number.isInteger(hack.clicksDone) &&
+      Number.isInteger(hack.clicksNeeded) && hack.clicksDone >= 0 &&
+      hack.clicksNeeded >= 1 && hack.clicksNeeded <= 1000 &&
+      hack.clicksDone < hack.clicksNeeded && Number.isFinite(hack.totalMs) &&
+      hack.totalMs >= 1000 && hack.totalMs <= 300000) {
+    const endsAt = validTime(hack.endsAt, null, false);
+    if (endsAt !== null && endsAt > now && endsAt <= now + hack.totalMs) {
+      activeHack = {
+        type: 'click',
+        clicksDone: hack.clicksDone,
+        clicksNeeded: hack.clicksNeeded,
+        totalMs: hack.totalMs,
+        endsAt,
+      };
+    }
+  } else if (hack?.type === 'choice' && Array.isArray(hack.options) &&
+      hack.options.length > 0 && hack.options.length <= 20 &&
+      hack.options.every(opt => opt && typeof opt.label === 'string' &&
+        opt.label.length <= 200 && typeof opt.ok === 'boolean') &&
+      Number.isFinite(hack.totalMs) && hack.totalMs >= 1000 && hack.totalMs <= 300000) {
+    const endsAt = validTime(hack.endsAt, null, false);
+    if (endsAt !== null && endsAt > now && endsAt <= now + hack.totalMs) {
+      activeHack = {
+        type: 'choice',
+        options: hack.options.map(opt => ({ label: opt.label, ok: opt.ok })),
+        totalMs: hack.totalMs,
+        endsAt,
+      };
+    }
+  }
 
-  hackResolved = activeHack ? false : Boolean(runtime?.hackResolved);
+  hackResolved = activeHack ? false : runtime?.hackResolved === true;
   if (activeEvent) pendingEvent = null;
   nextHackAt = validTime(runtime?.nextHackAt, now + 85000);
 }
