@@ -46,6 +46,8 @@ function loadGame() {
       : Math.min(Math.floor(sanitizeNumber(parsed.stars, 0, 0)), MAX_MIGRATED_STARS);
     // Legacy saves only tracked spendable Stars. Preserve their existing bonus
     // and treat the current balance as the best recoverable lifetime total.
+    fresh.researchPoints = Math.floor(sanitizeNumber(parsed.researchPoints, 0, 0, 100000));
+    fresh.researchLevels = parsed.researchLevels && typeof parsed.researchLevels === 'object' && !Array.isArray(parsed.researchLevels) ? { ...parsed.researchLevels } : {};
     fresh.totalStars = parsed.schemaVersion >= 5
       ? Math.max(fresh.stars, Math.floor(sanitizeNumber(parsed.totalStars, fresh.stars, 0, 5000)))
       : fresh.stars;
@@ -94,10 +96,10 @@ function loadGame() {
     }
 
     penalties = offlinePenalties.filter(t => t > now).slice(0, 6);
-    const offlineMult = 1 + getSkillEffectSum('offline_mult', null, fresh);
+    const offlineMult = 1 + getSkillEffectSum('offline_mult', null, fresh) + getResearchEffectSum('offline_mult', fresh);
     const cps = fresh.generators.reduce((s, g) =>
       s + g.count * g.baseCps * g.upMult * getMilestoneMult(g.count) *
-        fresh.globalMult * (1 + fresh.totalStars * STAR_BONUS_PER_STAR) *
+        fresh.globalMult * (1 + getResearchEffectSum('production_mult', fresh) + getResearchEffectSum('generator_mult', fresh)) * (1 + fresh.totalStars * STAR_BONUS_PER_STAR) *
         (1 + fresh.achievements.length * 0.02), 0);
 
     const savedBoost = parsed.runtime?.activeEvent;
@@ -107,7 +109,7 @@ function loadGame() {
         ? savedBoost.endsAt : null;
     const boostStart = boostEnd === null ? null : boostEnd - 30000;
     const penaltyStep = Math.max(0.01,
-      BASE_PENALTY_STEP - getSkillEffectSum('penalty_reduction', null, fresh));
+      BASE_PENALTY_STEP - getSkillEffectSum('penalty_reduction', null, fresh) - getResearchEffectSum('penalty_reduction', fresh));
 
     if (cappedSec > 10 && cps > 0) {
       const boundaries = new Set([offlineStart, now]);
