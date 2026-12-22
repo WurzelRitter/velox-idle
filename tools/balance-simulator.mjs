@@ -5,12 +5,12 @@
  * Run from the repository root:
  *   node tools/balance-simulator.mjs
  *
- * The model excludes click timing, random events, hacks, penalties, offline
- * rewards and achievements. To get passive production started, each run is
- * seeded with enough manual commits to buy the first generator; those commits
- * count toward prestige but their clicking time is not included. Set
- * BOOTSTRAP_COMMITS to override that starting amount. The model then tracks
- * passive production, milestones, non-click upgrades, prestige and Star bonuses.
+ * The model treats manual clicking as a configurable continuous input and
+ * excludes random events, hacks, penalties, offline rewards and achievements.
+ * CLICK_RATE is the assumed manual clicks per second (default: 2; set to 0 for
+ * passive-only runs). BOOTSTRAP_COMMITS optionally seeds each release with
+ * already-earned commits; this seed's clicking time is excluded. The model
+ * tracks clicks, passive production, upgrades, milestones, prestige and Stars.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,11 +24,16 @@ const THRESHOLD = config.starThreshold;
 const MAX_RELEASES = Number(process.env.RELEASES || 20);
 const MAX_STEPS = 2_000_000;
 const STRATEGIES = ['roi', 'generator-first', 'upgrade-first'];
-const BOOTSTRAP_COMMITS = Number(
-  process.env.BOOTSTRAP_COMMITS ?? generatorsDef[0]?.baseCost ?? 0,
-);
+const CLICK_RATE = Number(process.env.CLICK_RATE ?? 2);
+const BOOTSTRAP_COMMITS = Number(process.env.BOOTSTRAP_COMMITS ?? 0);
+if (!Number.isFinite(CLICK_RATE) || CLICK_RATE < 0) {
+  throw new Error('CLICK_RATE must be a finite, non-negative number.');
+}
 if (!Number.isFinite(BOOTSTRAP_COMMITS) || BOOTSTRAP_COMMITS < 0) {
   throw new Error('BOOTSTRAP_COMMITS must be a finite, non-negative number.');
+}
+if (CLICK_RATE === 0 && BOOTSTRAP_COMMITS === 0) {
+  throw new Error('No starting production: set CLICK_RATE above 0 or provide BOOTSTRAP_COMMITS.');
 }
 
 function readJson(relativePath) {
@@ -65,8 +70,9 @@ function pendingStars(runCommits, releaseCount) {
 
 function makeRun(totalStars) {
   return {
-    balance: 0,
+    balance: BOOTSTRAP_COMMITS,
     runCommits: BOOTSTRAP_COMMITS,
+    clickPower: 1,
     globalMult: 1,
     totalStars,
     generators: generatorsDef.map(def => ({ ...def, count: 0, upMult: 1 })),
@@ -84,8 +90,12 @@ function generatorCps(gen, run) {
     run.globalMult * starMult(run);
 }
 
+function clickCps(run) {
+  return run.clickPower * CLICK_RATE * run.globalMult * starMult(run);
+}
+
 function totalCps(run) {
-  return run.generators.reduce((sum, gen) => sum + generatorCps(gen, run), 0);
+  return run.generators.reduce((sum, gen) => sum + generatorCps(gen, run), 0) + clickCps(run);
 }
 
 function purchaseCandidates(run) {
@@ -104,9 +114,11 @@ function purchaseCandidates(run) {
   }
 
   for (const upgrade of run.upgrades) {
-    if (upgrade.bought || upgrade.type === 'click') continue;
+    if (upgrade.bought) continue;
     let deltaCps = 0;
-    if (upgrade.type === 'global') {
+    if (upgrade.type === 'click') {
+      deltaCps = clickCps(run) * (upgrade.mult - 1);
+    } else if (upgrade.type === 'global') {
       deltaCps = currentCps * (upgrade.mult - 1);
     } else if (upgrade.type === 'gen') {
       const gen = run.generators.find(item => item.id === upgrade.target);
@@ -147,6 +159,7 @@ function buy(run, candidate) {
     const upgrade = run.upgrades.find(item => item.id === candidate.id);
     upgrade.bought = true;
     run.purchaseCounts.upgrades.push(candidate.id);
+    if (upgrade.type === 'click') run.clickPower *= upgrade.mult;
     if (upgrade.type === 'global') run.globalMult *= upgrade.mult;
     if (upgrade.type === 'gen') {
       const gen = run.generators.find(item => item.id === upgrade.target);
@@ -163,9 +176,8 @@ function simulate(strategy) {
 
   for (let release = 0; release < MAX_RELEASES; release += 1) {
     const run = makeRun(totalStars);
-    // The bootstrap commits purchase the first Bash script before passive
-    // simulation starts. Clicking time is intentionally excluded.
-    run.generators[0].count = Math.floor(BOOTSTRAP_COMMITS / generatorsDef[0].baseCost);
+    // Optional seed commits are available to spend normally. Their clicking
+    // time is excluded; otherwise manual clicking generates commits at CLICK_RATE.
     cumulativeLifetimeCommits += BOOTSTRAP_COMMITS;
     const startSeconds = lifetimeSeconds;
     let steps = 0;
@@ -225,6 +237,7 @@ function format(value, digits = 2) {
 for (const strategy of STRATEGIES) {
   const result = simulate(strategy);
   console.log('\n=== ' + strategy.toUpperCase() + ' ===');
+  console.log(`Manual input: ${format(CLICK_RATE)} clicks/s · Bootstrap: ${format(BOOTSTRAP_COMMITS)} commits/release`);
   console.log('Release | Run hours | Total hours | Stars | Bonus | End CPS | Upgrades');
   for (const row of result.releases) {
     console.log([
