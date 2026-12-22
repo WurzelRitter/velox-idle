@@ -170,7 +170,7 @@ function resetGame() {
       document.getElementById('event-banner').classList.add('hidden');
       document.getElementById('hack-banner').classList.add('hidden');
       state = createFreshState();
-      renderUpgrades(); renderGenerators(); renderSkills(); renderAchievements(); updateUI();
+      renderUpgrades(); renderGenerators(); renderSkills(); renderResearch(); renderAchievements(); updateUI();
       showToast('Spielstand komplett zurückgesetzt.', 'danger');
     },
   });
@@ -289,6 +289,7 @@ function bindEvents() {
     if (target.dataset.buyGen) return buyGenerator(target.dataset.buyGen);
     if (target.dataset.buyUpgrade) return buyUpgrade(target.dataset.buyUpgrade);
     if (target.dataset.buySkill) return buySkill(target.dataset.buySkill);
+    if (target.dataset.buyResearch) return buyResearch(target.dataset.buyResearch);
     if (target.dataset.hackChoice !== undefined) return pickHackChoice(Number(target.dataset.hackChoice));
   });
 
