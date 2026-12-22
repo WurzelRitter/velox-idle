@@ -34,6 +34,7 @@ function ensureStaticDomCache() {
     'stars-count',
     'stars-bonus',
     'skill-tab-count',
+    'research-tab-count',
     'ach-tab-count',
     'event-pill',
     'event-pill-text',
@@ -190,6 +191,69 @@ function renderSkills() {
       </div>
     `;
     container.appendChild(card);
+  }
+}
+
+const RESEARCH_ICONS = {
+  automation: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h6l2 3h8M8 7V4m8 6v4m-4 0v4m-4 0h8"/><circle cx="4" cy="7" r="1.5"/><circle cx="20" cy="10" r="1.5"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>',
+  shield: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 19 6v5c0 4.5-2.8 7.8-7 10-4.2-2.2-7-5.5-7-10V6l7-3Z"/><path d="m9 12 2 2 4-4"/></svg>',
+  activity: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>',
+  cpu: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4"/><path d="M10 10h4v4h-4z"/></svg>',
+  sliders: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg>',
+  flask: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6m-5 0v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M8 15h8"/></svg>',
+  network: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-5h14v5"/></svg>'
+};
+
+function renderResearch() {
+  const container = document.getElementById('research-list');
+  if (!container) return;
+  const pointsEl = document.getElementById('research-points');
+  const unlockedEl = document.getElementById('research-unlocked');
+  const tabEl = document.getElementById('research-tab-count');
+  const totalLevels = defs.research.reduce((sum, def) => sum + getResearchLevel(def.id), 0);
+  const maxLevels = defs.research.reduce((sum, def) => sum + def.maxLevel, 0);
+  if (pointsEl) pointsEl.textContent = String(state.researchPoints);
+  if (unlockedEl) unlockedEl.textContent = `${totalLevels} / ${maxLevels}`;
+  if (tabEl) tabEl.textContent = `${state.researchPoints} RP`;
+
+  container.innerHTML = '';
+  const categories = [...new Set(defs.research.map(def => def.category))];
+  for (const category of categories) {
+    const group = document.createElement('section');
+    group.className = 'research-group';
+    const heading = document.createElement('div');
+    heading.className = 'research-group-head';
+    heading.innerHTML = `<span>${category}</span><span class="mono">${defs.research.filter(def => def.category === category).reduce((sum, def) => sum + getResearchLevel(def.id), 0)} LEVEL</span>`;
+    group.appendChild(heading);
+    const grid = document.createElement('div');
+    grid.className = 'research-group-grid';
+    for (const def of defs.research.filter(item => item.category === category)) {
+      const level = getResearchLevel(def.id);
+      const maxed = level >= def.maxLevel;
+      const cost = getResearchCost(def);
+      const canBuy = !maxed && state.researchPoints >= cost;
+      const card = document.createElement('article');
+      card.className = `research-card ${level > 0 ? 'researched' : ''}`;
+      const icon = RESEARCH_ICONS[def.icon] || RESEARCH_ICONS.flask;
+      card.innerHTML = `
+        <div class="research-card-top">
+          <div class="research-icon">${icon}</div>
+          <span class="research-level mono">${level}/${def.maxLevel}</span>
+        </div>
+        <h3>${def.name}</h3>
+        <p>${def.desc}</p>
+        <div class="research-effect mono">${def.effectLabel}</div>
+        <div class="research-progress" aria-label="Forschungslevel ${level} von ${def.maxLevel}"><span style="width:${(level / def.maxLevel) * 100}%"></span></div>
+        <div class="research-card-foot">
+          <span class="mono">${maxed ? 'MAX LEVEL' : `${cost} RP`}</span>
+          <button class="buy-btn mono ${canBuy ? 'ready' : ''}" data-buy-research="${def.id}" ${canBuy ? '' : 'disabled'}>${maxed ? 'Abgeschlossen' : 'Erforschen'}</button>
+        </div>
+      `;
+      grid.appendChild(card);
+    }
+    group.appendChild(grid);
+    container.appendChild(group);
   }
 }
 
