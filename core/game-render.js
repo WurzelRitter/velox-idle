@@ -4,6 +4,8 @@ const domCache = {
   genBars: new Map(),
   genBuyBtns: new Map(),
   genBuyLabels: new Map(),
+  tierStats: new Map(),
+  nextTierGen: null,
   upBtns: new Map(),
   lastTitle: '',
   lastValues: new Map(),
@@ -13,6 +15,8 @@ function clearDomCache(keepStatic = true) {
   domCache.genBars.clear();
   domCache.genBuyBtns.clear();
   domCache.genBuyLabels.clear();
+  domCache.tierStats.clear();
+  domCache.nextTierGen = null;
   domCache.upBtns.clear();
   domCache.lastValues.clear();
   if (!keepStatic) {
@@ -65,75 +69,159 @@ function setTitleCached(nextTitle) {
 
 function syncGeneratorBars() {
   if (!state || !Array.isArray(state.generators)) return;
-  for (const gen of state.generators) {
-    let bar = domCache.genBars.get(gen.id);
-    if (!bar || !bar.isConnected) {
-      bar = document.getElementById(`bar-${gen.id}`);
-      if (bar) domCache.genBars.set(gen.id, bar);
+  for (const [id, bar] of domCache.genBars) {
+    if (!bar.isConnected) {
+      domCache.genBars.delete(id);
+      continue;
     }
-    if (!bar) continue;
+    const gen = state.generators.find(item => item.id === id);
+    if (!gen) continue;
     const progress = gen.count > 0 ? Math.max(0, Math.min(1, Number(gen.progress) || 0)) : 0;
     bar.style.transform = `scaleX(${progress.toFixed(4)})`;
   }
 }
 
-function renderGenerators() {
-  const container = document.getElementById('generators-list');
-  if (!container) return;
-  container.innerHTML = '';
-  domCache.genBars.clear();
-  domCache.genBuyBtns.clear();
-  domCache.genBuyLabels.clear();
+function renderGeneratorCard(gen, container) {
+  const info = getGenPurchaseInfo(gen);
+  const nextM = getNextMilestone(gen.count);
+  const prevM = [...MILESTONES].reverse().find(m => gen.count >= m) || 0;
+  const mPct = nextM ? Math.min(100, ((gen.count - prevM) / (nextM - prevM)) * 100) : 100;
+  const mMult = getMilestoneMult(gen.count);
+  const initScale = gen.count > 0 ? Math.max(0, Math.min(1, Number(gen.progress) || 0)) : 0;
+  const buyLabel = `+${info.amount} · ${formatNum(info.cost)}`;
 
-  for (const gen of state.generators) {
-    const info = getGenPurchaseInfo(gen);
-    const nextM = getNextMilestone(gen.count);
-    const prevM = [...MILESTONES].reverse().find(m => gen.count >= m) || 0;
-    const mPct = nextM ? Math.min(100, ((gen.count - prevM) / (nextM - prevM)) * 100) : 100;
-    const mMult = getMilestoneMult(gen.count);
-    const initScale = gen.count > 0 ? Math.max(0, Math.min(1, Number(gen.progress) || 0)) : 0;
-    const buyLabel = `+${info.amount} · ${formatNum(info.cost)}`;
-
-    const card = document.createElement('div');
-    card.className = 'card';
-    card.innerHTML = `
-      <div class="gen-top">
-        <div>
-          <div class="gen-meta mono">
-            <span class="gen-tier">${gen.tier}</span>
-            ${mMult > 1 ? `<span class="gen-mult">×${mMult}</span>` : ''}
-          </div>
-          <div class="gen-name-row">
-            <h3 class="gen-name">${gen.name}</h3>
-            <span class="gen-count mono tabular">${gen.count}</span>
-          </div>
-          <p class="gen-desc">${gen.desc}</p>
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = `
+    <div class="gen-top">
+      <div>
+        <div class="gen-meta mono">
+          <span class="gen-tier">${gen.tier}</span>
+          ${mMult > 1 ? `<span class="gen-mult">×${mMult}</span>` : ''}
         </div>
-        <button id="buy-${gen.id}" class="buy-btn mono tabular ${info.canBuy ? 'ready' : ''}" data-buy-gen="${gen.id}">
-          ${buyLabel}
-        </button>
+        <div class="gen-name-row">
+          <h3 class="gen-name">${gen.name}</h3>
+          <span class="gen-count mono tabular">${gen.count}</span>
+        </div>
+        <p class="gen-desc">${gen.desc}</p>
       </div>
-      <div class="bar-row">
-        <div class="bar-track"><div id="bar-${gen.id}" class="bar-fill" style="transform:scaleX(${initScale.toFixed(4)})"></div></div>
-        <span class="bar-cps mono tabular">${formatNum(getGenCps(gen))} / s</span>
-      </div>
-      <div class="mile-row mono tabular">
-        <span>Meilenstein ${nextM ? `${gen.count}/${nextM} (×2)` : 'MAX'}</span>
-        <div class="mile-track"><div class="mile-fill" style="width:${mPct}%"></div></div>
-      </div>
-    `;
-    container.appendChild(card);
+      <button id="buy-${gen.id}" class="buy-btn mono tabular ${info.canBuy ? 'ready' : ''}" data-buy-gen="${gen.id}">
+        ${buyLabel}
+      </button>
+    </div>
+    <div class="bar-row">
+      <div class="bar-track"><div id="bar-${gen.id}" class="bar-fill" style="transform:scaleX(${initScale.toFixed(4)})"></div></div>
+      <span class="bar-cps mono tabular">${formatNum(getGenCps(gen))} / s</span>
+    </div>
+    <div class="mile-row mono tabular">
+      <span>Meilenstein ${nextM ? `${gen.count}/${nextM} (×2)` : 'MAX'}</span>
+      <div class="mile-track"><div class="mile-fill" style="width:${mPct}%"></div></div>
+    </div>
+  `;
+  container.appendChild(card);
 
-    const barEl = card.querySelector(`#bar-${gen.id}`);
-    const buyEl = card.querySelector(`#buy-${gen.id}`);
-    if (barEl) domCache.genBars.set(gen.id, barEl);
-    if (buyEl) {
-      domCache.genBuyBtns.set(gen.id, buyEl);
-      domCache.genBuyLabels.set(gen.id, buyLabel);
-    }
+  const barEl = card.querySelector(`#bar-${gen.id}`);
+  const buyEl = card.querySelector(`#buy-${gen.id}`);
+  if (barEl) domCache.genBars.set(gen.id, barEl);
+  if (buyEl) {
+    domCache.genBuyBtns.set(gen.id, buyEl);
+    domCache.genBuyLabels.set(gen.id, buyLabel);
   }
 }
 
+function clearTierGeneratorCards(details, generators) {
+  const content = details.querySelector('.tier-content');
+  if (content) content.replaceChildren();
+  details.dataset.rendered = 'false';
+  for (const gen of generators) {
+    domCache.genBars.delete(gen.id);
+    domCache.genBuyBtns.delete(gen.id);
+    domCache.genBuyLabels.delete(gen.id);
+  }
+}
+
+function renderTierGeneratorCards(details, generators) {
+  if (details.dataset.rendered === 'true') return;
+  const content = details.querySelector('.tier-content');
+  if (!content) return;
+  content.replaceChildren();
+  for (const gen of generators) renderGeneratorCard(gen, content);
+  details.dataset.rendered = 'true';
+}
+
+function renderGenerators() {
+  const container = document.getElementById('generators-list');
+  if (!container) return;
+
+  const previouslyOpen = new Set(
+    [...container.querySelectorAll('.tier-group[open]')].map(item => item.dataset.tier)
+  );
+  container.replaceChildren();
+  domCache.genBars.clear();
+  domCache.genBuyBtns.clear();
+  domCache.genBuyLabels.clear();
+  domCache.tierStats.clear();
+
+  const groups = new Map();
+  for (const gen of state.generators) {
+    if (!groups.has(gen.tier)) groups.set(gen.tier, []);
+    groups.get(gen.tier).push(gen);
+  }
+
+  const tiers = [...groups.entries()];
+  const highestActiveIndex = tiers.reduce((highest, [, generators], index) =>
+    generators.some(gen => gen.count > 0) ? index : highest, -1);
+  const hasRestorableOpenTier = tiers.some(([tier], index) =>
+    (index === 0 || groups.get(tier).some(gen => gen.count > 0) ||
+      state.commits >= getGenCost(groups.get(tier)[0], 1)) && previouslyOpen.has(tier)
+  );
+  domCache.nextTierGen = null;
+
+  tiers.forEach(([tier, generators], index) => {
+    const owned = generators.reduce((sum, gen) => sum + gen.count, 0);
+    const firstCost = getGenCost(generators[0], 1);
+    const isVisible = index === 0 || owned > 0 || state.commits >= firstCost;
+    if (!isVisible) {
+      if (!domCache.nextTierGen) domCache.nextTierGen = generators[0];
+      return;
+    }
+
+    const details = document.createElement('details');
+    details.className = 'tier-group';
+    details.dataset.tier = tier;
+    const shouldOpen = previouslyOpen.has(tier) ||
+      (!hasRestorableOpenTier && index === (highestActiveIndex >= 0 ? highestActiveIndex : 0));
+    details.open = shouldOpen;
+
+    const summary = document.createElement('summary');
+    summary.className = 'tier-summary';
+    summary.innerHTML = `
+      <span class="tier-summary-main">
+        <span class="tier-summary-title">${tier}</span>
+        <span class="tier-summary-meta mono">${generators.length} Generatoren</span>
+      </span>
+      <span class="tier-summary-stats mono">
+        <span class="tier-owned">${owned} aktiv</span>
+      </span>
+      <span class="tier-chevron" aria-hidden="true">⌄</span>
+    `;
+    details.appendChild(summary);
+
+    const content = document.createElement('div');
+    content.className = 'tier-content';
+    details.appendChild(content);
+    const ownedEl = summary.querySelector('.tier-owned');
+    domCache.tierStats.set(tier, { ownedEl, generators });
+
+    details.addEventListener('toggle', () => {
+      if (details.open) renderTierGeneratorCards(details, generators);
+      else clearTierGeneratorCards(details, generators);
+    });
+
+    container.appendChild(details);
+    if (shouldOpen) renderTierGeneratorCards(details, generators);
+  });
+}
 function renderUpgrades() {
   const container = document.getElementById('upgrades-list');
   if (!container) return;
@@ -335,23 +423,28 @@ function updateUI() {
     pBtn.classList.toggle('ready', pending > 0);
   }
 
+  if (domCache.nextTierGen && state.commits >= getGenCost(domCache.nextTierGen, 1)) {
+    renderGenerators();
+  }
+
   syncGeneratorBars();
 
+  for (const refs of domCache.tierStats.values()) {
+    const owned = refs.generators.reduce((sum, gen) => sum + gen.count, 0);
+    const ownedText = `${owned} aktiv`;
+    if (refs.ownedEl && refs.ownedEl.textContent !== ownedText) refs.ownedEl.textContent = ownedText;
+  }
+
   for (const gen of state.generators) {
-    let btn = domCache.genBuyBtns.get(gen.id);
-    if (!btn || !btn.isConnected) {
-      btn = document.getElementById(`buy-${gen.id}`);
-      if (btn) domCache.genBuyBtns.set(gen.id, btn);
-    }
-    if (btn) {
-      const info = getGenPurchaseInfo(gen);
-      btn.classList.toggle('ready', info.canBuy);
-      if (buyMode === 'max') {
-        const nextLabel = `+${info.amount} · ${formatNum(info.cost)}`;
-        if (domCache.genBuyLabels.get(gen.id) !== nextLabel) {
-          btn.textContent = nextLabel;
-          domCache.genBuyLabels.set(gen.id, nextLabel);
-        }
+    const btn = domCache.genBuyBtns.get(gen.id);
+    if (!btn || !btn.isConnected) continue;
+    const info = getGenPurchaseInfo(gen);
+    btn.classList.toggle('ready', info.canBuy);
+    if (buyMode === 'max') {
+      const nextLabel = `+${info.amount} · ${formatNum(info.cost)}`;
+      if (domCache.genBuyLabels.get(gen.id) !== nextLabel) {
+        btn.textContent = nextLabel;
+        domCache.genBuyLabels.set(gen.id, nextLabel);
       }
     }
   }

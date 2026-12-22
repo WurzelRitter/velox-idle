@@ -650,3 +650,56 @@ footer { border-top: 1px solid #18181b; padding: 16px; text-align: center; font-
   .research-summary-stat { text-align: left; }
   .research-card p { min-height: 0; }
 }
+
+
+/* Tiered infrastructure and compact live-event navigation */
+.gen-list { gap: 9px; }
+.tier-group {
+  overflow: clip;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgba(18, 18, 21, .72);
+}
+.tier-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 14px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.tier-summary::-webkit-details-marker { display: none; }
+.tier-summary-main { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; }
+.tier-summary-title { color: var(--text); font-size: 13px; font-weight: 650; }
+.tier-summary-meta { color: var(--dim); font-size: 10px; }
+.tier-summary-stats { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; white-space: nowrap; }
+.tier-owned { color: var(--emerald-light); font-size: 10px; }
+.tier-cps { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tier-chevron { color: var(--dim); font-size: 18px; line-height: 1; transition: transform .12s ease; }
+.tier-group[open] .tier-chevron { transform: rotate(180deg); }
+.tier-group[open] > .tier-summary { border-bottom: 1px solid var(--border); background: rgba(39, 39, 42, .28); }
+.tier-content { display: flex; flex-direction: column; gap: 9px; padding: 10px; }
+.tier-content:empty { display: none; }
+.tier-content > .card { padding: 14px; box-shadow: none; background: rgba(24, 24, 27, .7); }
+.live-alerts { position: sticky; top: 64px; z-index: 18; display: flex; flex-direction: column; gap: 8px; width: min(1152px, 100%); margin: 0 auto; padding: 0 16px; }
+@media (max-width: 959px) {
+  .live-alerts { top: 108px; }
+  main.wrap { padding-top: 20px; }
+}
+@media (max-width: 620px) {
+  .tier-summary { min-height: 58px; padding: 10px 11px; }
+  .tier-summary-title { font-size: 12px; }
+  .tier-summary-stats { gap: 3px; }
+  .tier-content { padding: 7px; gap: 7px; }
+  .tier-content > .card { padding: 12px; }
+  .tier-content .gen-top { gap: 8px; }
+  .tier-content .buy-btn { padding: 8px 9px; font-size: 10px; }
+  .tier-content .gen-desc { line-height: 1.4; }
+  .tab-group { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .tab-group::-webkit-scrollbar { display: none; }
+  .tab-btn { flex: 0 0 auto; white-space: nowrap; }
+  .infra-toolbar { gap: 7px; }
+  .live-alerts .banner { padding: 11px 12px; }
+}
