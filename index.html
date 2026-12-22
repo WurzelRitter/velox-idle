@@ -133,6 +133,7 @@
           <button id="tab-skills" class="tab-btn" data-tab="skills">
             Skilltree <span id="skill-tab-count" class="tab-badge amber">0 ★</span>
           </button>
+          <button id="tab-research" class="tab-btn" data-tab="research">Forschung <span id="research-tab-count" class="tab-badge">0 RP</span></button>
           <button id="tab-ach" class="tab-btn" data-tab="ach">
             Achievements <span id="ach-tab-count" class="tab-badge">0/8</span>
           </button>
@@ -156,6 +157,18 @@
           </div>
         </div>
         <div id="skills-list" class="ach-grid-full"></div>
+      </div>
+
+      <div id="research-panel" class="hidden">
+        <div class="card research-summary">
+          <div>
+            <div class="eyebrow mono">Persistent Research</div>
+            <div class="research-balance"><strong id="research-points">0</strong><span>Research Points</span></div>
+            <p class="research-intro">Forschungspunkte erhältst du mit jedem Major Release. Investiere sie dauerhaft in eine Spezialisierung.</p>
+          </div>
+          <div class="research-summary-stat mono"><span>Forschungen</span><strong id="research-unlocked">0 / 40</strong></div>
+        </div>
+        <div id="research-list" class="research-grid"></div>
       </div>
 
       <div id="achievements-panel" class="hidden">
