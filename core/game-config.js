@@ -37,6 +37,9 @@ const FALLBACK_UPGRADES = [
 const FALLBACK_SKILLS = [
   { id: 's_headstart', name: 'Headstart: Bash', desc: 'Startet nach jedem Release mit +5 Bash-Skripten pro Level.', maxLevel: 10, baseCost: 2, costStep: 2, effect: { type: 'headstart_gen', target: 'script', perLevel: 5 } },
 ];
+const FALLBACK_RESEARCH = [
+  { id: 'r_auto_pipeline', category: 'Automation', icon: 'automation', name: 'Pipeline Orchestration', desc: 'Automatisierte Abläufe steigern die gesamte Commit-Produktion.', maxLevel: 5, baseCost: 2, costStep: 2, effect: { type: 'production_mult', perLevel: 0.04 }, effectLabel: '+4% Gesamtproduktion je Level' },
+];
 const FALLBACK_ACHIEVEMENTS = [
   { id: 'a_first_commit', name: 'Hello World', desc: 'Erreiche 100 Lifetime-Commits.', rule: { metric: 'lifetimeCommits', op: '>=', value: 100 } },
 ];
@@ -48,6 +51,7 @@ let defs = {
   generators: [...FALLBACK_GENERATORS],
   upgrades: [...FALLBACK_UPGRADES],
   skills: [...FALLBACK_SKILLS],
+  research: [...FALLBACK_RESEARCH],
   achievements: [...FALLBACK_ACHIEVEMENTS],
   hacks: [...FALLBACK_HACKS],
 };
