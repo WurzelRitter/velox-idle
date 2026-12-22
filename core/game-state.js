@@ -1,7 +1,7 @@
 function createFreshState(keepMeta = null) {
   const skills = keepMeta && keepMeta.skills ? { ...keepMeta.skills } : {};
   return {
-    schemaVersion: 6,
+    schemaVersion: 7,
     commits: 0,
     runCommits: 0,
     lifetimeCommits: keepMeta ? keepMeta.lifetimeCommits : 0,
@@ -15,6 +15,9 @@ function createFreshState(keepMeta = null) {
     skills,
     researchPoints: keepMeta ? (keepMeta.researchPoints || 0) : 0,
     researchLevels: keepMeta && keepMeta.researchLevels ? { ...keepMeta.researchLevels } : {},
+    operationPoints: keepMeta ? (keepMeta.operationPoints || 0) : 0,
+    completedOperations: keepMeta && Array.isArray(keepMeta.completedOperations) ? [...keepMeta.completedOperations] : [],
+    operationLevels: keepMeta && keepMeta.operationLevels ? { ...keepMeta.operationLevels } : {},
     clickPower: 1,
     globalMult: 1,
     lastTick: Date.now(),
@@ -45,6 +48,12 @@ function mergeStateWithDefs(loaded) {
   }
   loaded.researchLevels = researchMap;
   loaded.researchPoints = Math.floor(sanitizeNumber(loaded.researchPoints, 0, 0, 100000));
+  loaded.operationPoints = Math.floor(sanitizeNumber(loaded.operationPoints, 0, 0, 100000));
+  const knownOperations = new Set((defs.operations?.milestones || []).map(item => item.id));
+  loaded.completedOperations = Array.isArray(loaded.completedOperations) ? [...new Set(loaded.completedOperations.filter(id => knownOperations.has(id)))] : [];
+  const operationLevels = {};
+  for (const directive of defs.operations?.directives || []) operationLevels[directive.id] = Math.floor(sanitizeNumber(loaded.operationLevels?.[directive.id], 0, 0, directive.maxLevel));
+  loaded.operationLevels = operationLevels;
 
   const oldGens = Array.isArray(loaded.generators) ? loaded.generators : [];
   const hasMatchingGenId = defs.generators.some(d => oldGens.some(x => x && x.id === d.id));

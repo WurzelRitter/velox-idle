@@ -13,6 +13,8 @@ function getStarMult() { return 1 + state.totalStars * STAR_BONUS_PER_STAR; }
 function getAchievementMult() { return 1 + state.achievements.length * 0.02; }
 function getEventMult() { return activeEvent && Date.now() < activeEvent.endsAt ? activeEvent.mult : 1; }
 function getCostGrowth() { return Math.max(1.10, 1.15 - getSkillEffectSum('cost_growth_reduction') - getResearchEffectSum('cost_growth_reduction')); }
+function getOperationLevel(id, source = state) { return Math.max(0, Math.floor(Number(source?.operationLevels?.[id]) || 0)); }
+function getOperationEffectSum(type, source = state) { return (defs.operations?.directives || []).reduce((sum, d) => d.effect?.type === type ? sum + getOperationLevel(d.id, source) * Number(d.effect.perLevel || 0) : sum, 0); }
 
 function getPenaltyMult() {
   const now = Date.now();
@@ -35,7 +37,7 @@ function getPendingResearchPoints() {
   }, 1);
   const scale = Math.max(1, state.runCommits / STAR_THRESHOLD);
   const base = Math.min(8, 1 + Math.floor(highestTier / 3) + Math.floor(Math.log10(scale)));
-  return Math.max(1, Math.floor(base * (1 + getResearchEffectSum('research_gain'))));
+  return Math.max(1, Math.floor(base * (1 + getResearchEffectSum('research_gain') + getOperationEffectSum('research_gain'))));
 }
 
 function getPendingStars() {
@@ -83,7 +85,7 @@ function getGenPurchaseInfo(gen) {
 }
 
 function getGenCps(gen) {
-  const researchMult = 1 + getResearchEffectSum('production_mult') + getResearchEffectSum('generator_mult');
+  const researchMult = 1 + getResearchEffectSum('production_mult') + getResearchEffectSum('generator_mult') + getOperationEffectSum('production_mult');
   return gen.count * gen.baseCps * gen.upMult * getMilestoneMult(gen.count) * state.globalMult * researchMult * getStarMult() * getAchievementMult() * getEventMult() * getPenaltyMult();
 }
 

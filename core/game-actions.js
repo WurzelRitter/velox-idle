@@ -3,14 +3,17 @@ function setRightTab(tab) {
   document.getElementById('tab-infra').classList.toggle('active', tab === 'infra');
   document.getElementById('tab-skills').classList.toggle('active', tab === 'skills');
   document.getElementById('tab-research').classList.toggle('active', tab === 'research');
+  document.getElementById('tab-operations').classList.toggle('active', tab === 'operations');
   document.getElementById('tab-ach').classList.toggle('active', tab === 'ach');
   document.getElementById('buy-mode-group').classList.toggle('hidden', tab !== 'infra');
   document.getElementById('generators-list').classList.toggle('hidden', tab !== 'infra');
   document.getElementById('skills-panel').classList.toggle('hidden', tab !== 'skills');
   document.getElementById('research-panel').classList.toggle('hidden', tab !== 'research');
+  document.getElementById('operations-panel').classList.toggle('hidden', tab !== 'operations');
   document.getElementById('achievements-panel').classList.toggle('hidden', tab !== 'ach');
   if (tab === 'skills') renderSkills();
   if (tab === 'research') renderResearch();
+  if (tab === 'operations') renderOperations();
   if (tab === 'ach') renderAchievements();
 }
 
@@ -25,6 +28,10 @@ function evalRule(rule, s) {
   if (rule.op === '==') return left === right;
   return false;
 }
+
+function getOperationMetric(metric) { if (metric === 'researchLevels') return Object.values(state.researchLevels || {}).reduce((sum, level) => sum + Number(level || 0), 0); return Number(state[metric] || 0); }
+function evaluateOperations() { if (!state || !Array.isArray(state.completedOperations)) return; let changed = false; for (const op of defs.operations?.milestones || []) { if (state.completedOperations.includes(op.id) || getOperationMetric(op.metric) < op.target) continue; state.completedOperations.push(op.id); state.operationPoints += op.reward; showToast(`Operation abgeschlossen: ${op.name} (+${op.reward} Intel)`, 'amber'); changed = true; } if (changed) { playSfx('achievement'); if (rightTab === 'operations') renderOperations(); saveGame(); } }
+function buyDirective(id) { const d = defs.operations?.directives?.find(item => item.id === id); if (!d) return; const level = getOperationLevel(id); if (level >= d.maxLevel) return; const cost = d.cost + level * d.costStep; if (state.operationPoints < cost) return; state.operationPoints -= cost; state.operationLevels[id] = level + 1; playSfx('milestone'); showToast(`Protokoll aktiviert: ${d.name} · Lvl ${level + 1}`, 'amber'); renderOperations(); updateUI(); saveGame(); }
 
 function evaluateAchievements() {
   let unlockedNew = false;
@@ -42,7 +49,7 @@ function evaluateAchievements() {
 }
 
 function manualClick(e) {
-  const gain = state.clickPower * state.globalMult * (1 + getResearchEffectSum('production_mult') + getResearchEffectSum('click_mult')) * getStarMult() * getAchievementMult() * getEventMult() * getPenaltyMult();
+  const gain = state.clickPower * state.globalMult * (1 + getResearchEffectSum('production_mult') + getResearchEffectSum('click_mult') + getOperationEffectSum('production_mult') + getOperationEffectSum('click_mult')) * getStarMult() * getAchievementMult() * getEventMult() * getPenaltyMult();
   state.commits += gain;
   state.runCommits += gain;
   state.lifetimeCommits += gain;
@@ -60,6 +67,7 @@ function manualClick(e) {
   setTimeout(() => el.remove(), 750);
 
   evaluateAchievements();
+  evaluateOperations();
   updateUI();
 }
 
@@ -137,6 +145,7 @@ function buyResearch(id) {
   playSfx('milestone');
   showToast(`Forschung abgeschlossen: ${def.name} · Lvl ${level + 1}`, 'amber');
   renderResearch();
+  evaluateOperations();
   updateUI();
   saveGame();
 }
@@ -305,6 +314,9 @@ function doPrestige() {
         offlineReturns: state.offlineReturns,
         achievements: state.achievements,
         skills: state.skills,
+        operationPoints: state.operationPoints,
+        completedOperations: state.completedOperations,
+        operationLevels: state.operationLevels,
       });
       clearDomCache(true);
       playSfx('milestone');

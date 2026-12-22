@@ -5,6 +5,7 @@ const STAR_THRESHOLD = 10000000;
 const STAR_BONUS_PER_STAR = 0.03;
 const MAX_STARS_PER_RELEASE = 5;
 const MAX_MIGRATED_STARS = 120;
+const FALLBACK_OPERATIONS = { milestones: [], directives: [] };
 const PENALTY_DURATION_MS = 120000;
 const BASE_PENALTY_STEP = 0.08;
 const MIN_PENALTY_MULT = 0.25;
@@ -52,6 +53,7 @@ let defs = {
   upgrades: [...FALLBACK_UPGRADES],
   skills: [...FALLBACK_SKILLS],
   research: [...FALLBACK_RESEARCH],
+  operations: { ...FALLBACK_OPERATIONS },
   achievements: [...FALLBACK_ACHIEVEMENTS],
   hacks: [...FALLBACK_HACKS],
 };
