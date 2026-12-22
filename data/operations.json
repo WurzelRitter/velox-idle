@@ -1,0 +1,106 @@
+{
+  "milestones": [
+    {
+      "id": "op_first_release",
+      "name": "Release Engineering",
+      "desc": "Veröffentliche drei Major Releases und etabliere einen stabilen Release-Zyklus.",
+      "metric": "releaseCount",
+      "target": 3,
+      "reward": 1
+    },
+    {
+      "id": "op_global_reach",
+      "name": "Global Reach",
+      "desc": "Sammle insgesamt 25 Stars über alle Releases hinweg.",
+      "metric": "totalStars",
+      "target": 25,
+      "reward": 2
+    },
+    {
+      "id": "op_research_directorate",
+      "name": "Research Directorate",
+      "desc": "Erreiche insgesamt zehn Forschungslevel in deinen Spezialisierungen.",
+      "metric": "researchLevels",
+      "target": 10,
+      "reward": 2
+    },
+    {
+      "id": "op_open_ecosystem",
+      "name": "Open Ecosystem",
+      "desc": "Erzeuge eine Milliarde Lifetime-Commits.",
+      "metric": "lifetimeCommits",
+      "target": 1000000000,
+      "reward": 2
+    },
+    {
+      "id": "op_advanced_program",
+      "name": "Advanced Program",
+      "desc": "Veröffentliche zehn Major Releases.",
+      "metric": "releaseCount",
+      "target": 10,
+      "reward": 3
+    },
+    {
+      "id": "op_orbital_age",
+      "name": "Orbital Age",
+      "desc": "Sammle insgesamt 100 Stars und erreiche die nächste Evolutionsstufe deiner Infrastruktur.",
+      "metric": "totalStars",
+      "target": 100,
+      "reward": 5
+    }
+  ],
+  "directives": [
+    {
+      "id": "dir_production",
+      "name": "Optimierte Build-Pipelines",
+      "desc": "Verbessert dauerhaft die Produktion aller Generatoren.",
+      "maxLevel": 5,
+      "cost": 1,
+      "costStep": 1,
+      "effect": {
+        "type": "production_mult",
+        "perLevel": 0.02
+      },
+      "effectLabel": "+2% Gesamtproduktion je Level"
+    },
+    {
+      "id": "dir_offline",
+      "name": "Autonomous Operations",
+      "desc": "Deine Infrastruktur arbeitet effizienter, während du offline bist.",
+      "maxLevel": 3,
+      "cost": 1,
+      "costStep": 1,
+      "effect": {
+        "type": "offline_mult",
+        "perLevel": 0.05
+      },
+      "effectLabel": "+5% Offline-Ertrag je Level"
+    },
+    {
+      "id": "dir_research",
+      "name": "Research Acceleration",
+      "desc": "Erhöht die Forschungsausbeute kommender Major Releases.",
+      "maxLevel": 3,
+      "cost": 2,
+      "costStep": 1,
+      "effect": {
+        "type": "research_gain",
+        "perLevel": 0.05
+      },
+      "effectLabel": "+5% Forschungspunkte je Level"
+    },
+    {
+      "id": "dir_click",
+      "name": "Developer Workflow",
+      "desc": "Optimiert den manuellen Commit-Workflow.",
+      "maxLevel": 3,
+      "cost": 1,
+      "costStep": 1,
+      "effect": {
+        "type": "click_mult",
+        "perLevel": 0.05
+      },
+      "effectLabel": "+5% Klick-Leistung je Level"
+    }
+  ]
+}

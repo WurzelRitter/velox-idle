@@ -39,6 +39,7 @@ function ensureStaticDomCache() {
     'stars-bonus',
     'skill-tab-count',
     'research-tab-count',
+    'operations-tab-count',
     'ach-tab-count',
     'event-pill',
     'event-pill-text',
@@ -344,6 +345,8 @@ function renderResearch() {
     container.appendChild(group);
   }
 }
+
+function renderOperations() { const list = document.getElementById('operations-list'), shop = document.getElementById('directives-list'); if (!list || !shop) return; const ops = defs.operations?.milestones || [], dirs = defs.operations?.directives || []; const points = document.getElementById('operations-points'), progress = document.getElementById('operations-progress'), badge = document.getElementById('operations-tab-count'); if (points) points.textContent = String(state.operationPoints); if (progress) progress.textContent = `${state.completedOperations.length} / ${ops.length}`; if (badge) badge.textContent = `${state.operationPoints} Intel`; list.replaceChildren(); for (const op of ops) { const done = state.completedOperations.includes(op.id), current = getOperationMetric(op.metric), pct = Math.max(0, Math.min(100, current / op.target * 100)); const card = document.createElement('article'); card.className = `research-card ${done ? 'researched' : ''}`; card.innerHTML = `<div class="research-card-top"><span class="research-level mono">${done ? 'ABGESCHLOSSEN' : 'OPERATION'}</span><span class="mono">+${op.reward} Intel</span></div><h3>${op.name}</h3><p>${op.desc}</p><div class="research-effect mono">${formatNum(Math.min(current, op.target))} / ${formatNum(op.target)}</div><div class="research-progress"><span style="width:${pct}%"></span></div><div class="research-card-foot"><span>${done ? 'Ziel erreicht' : 'Langzeitziel'}</span></div>`; list.appendChild(card); } shop.replaceChildren(); for (const d of dirs) { const level = getOperationLevel(d.id), maxed = level >= d.maxLevel, cost = d.cost + level * d.costStep, canBuy = !maxed && state.operationPoints >= cost; const card = document.createElement('article'); card.className = `research-card ${level ? 'researched' : ''}`; card.innerHTML = `<div class="research-card-top"><span class="research-level mono">${level}/${d.maxLevel}</span><span class="mono">DAUERHAFT</span></div><h3>${d.name}</h3><p>${d.desc}</p><div class="research-effect mono">${d.effectLabel}</div><div class="research-progress"><span style="width:${level / d.maxLevel * 100}%"></span></div><div class="research-card-foot"><span>${maxed ? 'MAX LEVEL' : `${cost} Intel`}</span><button class="buy-btn mono ${canBuy ? 'ready' : ''}" data-buy-directive="${d.id}" ${canBuy ? '' : 'disabled'}>${maxed ? 'Maximiert' : 'Aktivieren'}</button></div>`; shop.appendChild(card); } }
 
 function renderAchievements() {
   const container = document.getElementById('achievements-list');

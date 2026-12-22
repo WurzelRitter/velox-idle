@@ -137,6 +137,7 @@
             Skilltree <span id="skill-tab-count" class="tab-badge amber">0 ★</span>
           </button>
           <button id="tab-research" class="tab-btn" data-tab="research">Forschung <span id="research-tab-count" class="tab-badge">0 RP</span></button>
+          <button id="tab-operations" class="tab-btn" data-tab="operations">Operations <span id="operations-tab-count" class="tab-badge">0 Intel</span></button>
           <button id="tab-ach" class="tab-btn" data-tab="ach">
             Achievements <span id="ach-tab-count" class="tab-badge">0/8</span>
           </button>
@@ -173,6 +174,12 @@
           <div class="research-summary-stat mono"><span>Forschungen</span><strong id="research-unlocked">0 / 40</strong></div>
         </div>
         <div id="research-list" class="research-grid"></div>
+      </div>
+
+      <div id="operations-panel" class="hidden">
+        <div class="card research-summary"><div><div class="eyebrow mono">Langfristige Entwicklung</div><div class="research-balance"><strong id="operations-points">0</strong><span>Operations-Intel</span></div><p class="research-intro">Schließe globale Ziele über mehrere Major Releases hinweg ab. Investiere Intel in dauerhafte Protokolle.</p></div><div class="research-summary-stat mono"><span>Abgeschlossen</span><strong id="operations-progress">0 / 6</strong></div></div>
+        <section class="research-group"><div class="research-group-head"><span>Globale Operationen</span><span class="mono">PERSISTENT</span></div><div id="operations-list" class="research-group-grid"></div></section>
+        <section class="research-group" style="margin-top:16px"><div class="research-group-head"><span>Dauerhafte Protokolle</span><span class="mono">UPGRADES</span></div><div id="directives-list" class="research-group-grid"></div></section>
       </div>
 
       <div id="achievements-panel" class="hidden">

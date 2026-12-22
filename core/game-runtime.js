@@ -48,6 +48,9 @@ function loadGame() {
     // and treat the current balance as the best recoverable lifetime total.
     fresh.researchPoints = Math.floor(sanitizeNumber(parsed.researchPoints, 0, 0, 100000));
     fresh.researchLevels = parsed.researchLevels && typeof parsed.researchLevels === 'object' && !Array.isArray(parsed.researchLevels) ? { ...parsed.researchLevels } : {};
+    fresh.operationPoints = Math.floor(sanitizeNumber(parsed.operationPoints, 0, 0, 100000));
+    fresh.completedOperations = Array.isArray(parsed.completedOperations) ? parsed.completedOperations.filter(id => typeof id === 'string') : [];
+    fresh.operationLevels = parsed.operationLevels && typeof parsed.operationLevels === 'object' && !Array.isArray(parsed.operationLevels) ? { ...parsed.operationLevels } : {};
     fresh.totalStars = parsed.schemaVersion >= 5
       ? Math.max(fresh.stars, Math.floor(sanitizeNumber(parsed.totalStars, fresh.stars, 0, 5000)))
       : fresh.stars;
@@ -96,10 +99,10 @@ function loadGame() {
     }
 
     penalties = offlinePenalties.filter(t => t > now).slice(0, 6);
-    const offlineMult = 1 + getSkillEffectSum('offline_mult', null, fresh) + getResearchEffectSum('offline_mult', fresh);
+    const offlineMult = 1 + getSkillEffectSum('offline_mult', null, fresh) + getResearchEffectSum('offline_mult', fresh) + getOperationEffectSum('offline_mult', fresh);
     const cps = fresh.generators.reduce((s, g) =>
       s + g.count * g.baseCps * g.upMult * getMilestoneMult(g.count) *
-        fresh.globalMult * (1 + getResearchEffectSum('production_mult', fresh) + getResearchEffectSum('generator_mult', fresh)) * (1 + fresh.totalStars * STAR_BONUS_PER_STAR) *
+        fresh.globalMult * (1 + getResearchEffectSum('production_mult', fresh) + getResearchEffectSum('generator_mult', fresh) + getOperationEffectSum('production_mult', fresh)) * (1 + fresh.totalStars * STAR_BONUS_PER_STAR) *
         (1 + fresh.achievements.length * 0.02), 0);
 
     const savedBoost = parsed.runtime?.activeEvent;
@@ -261,6 +264,7 @@ function tick() {
   }
 
   evaluateAchievements();
+  evaluateOperations();
   updateUI();
 }
 
@@ -292,6 +296,7 @@ function bindEvents() {
     if (target.dataset.buyUpgrade) return buyUpgrade(target.dataset.buyUpgrade);
     if (target.dataset.buySkill) return buySkill(target.dataset.buySkill);
     if (target.dataset.buyResearch) return buyResearch(target.dataset.buyResearch);
+    if (target.dataset.buyDirective) return buyDirective(target.dataset.buyDirective);
     if (target.dataset.hackChoice !== undefined) return pickHackChoice(Number(target.dataset.hackChoice));
   });
 
