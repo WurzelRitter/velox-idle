@@ -275,6 +275,7 @@ function doPrestige() {
       state = createFreshState({
         lifetimeCommits: state.lifetimeCommits,
         stars: state.stars + pending,
+        totalStars: state.totalStars + pending,
         releaseCount: state.releaseCount + 1,
         eventsTriggered: state.eventsTriggered,
         hacksDefended: state.hacksDefended,
