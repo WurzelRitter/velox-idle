@@ -5,6 +5,7 @@ const domCache = {
   genBuyBtns: new Map(),
   genBuyLabels: new Map(),
   tierStats: new Map(),
+  visibleTierSignature: '',
   upBtns: new Map(),
   lastTitle: '',
   lastValues: new Map(),
@@ -15,6 +16,7 @@ function clearDomCache(keepStatic = true) {
   domCache.genBuyBtns.clear();
   domCache.genBuyLabels.clear();
   domCache.tierStats.clear();
+  domCache.visibleTierSignature = '';
   domCache.upBtns.clear();
   domCache.lastValues.clear();
   if (!keepStatic) {
@@ -169,12 +171,20 @@ function renderGenerators() {
   const tiers = [...groups.entries()];
   const highestActiveIndex = tiers.reduce((highest, [, generators], index) =>
     generators.some(gen => gen.count > 0) ? index : highest, -1);
-  const hasRestorableOpenTier = tiers.some(([tier]) => previouslyOpen.has(tier));
+  const hasRestorableOpenTier = tiers.some(([tier], index) =>
+    (index === 0 || groups.get(tier).some(gen => gen.count > 0) ||
+      state.commits >= getGenCost(groups.get(tier)[0], 1)) && previouslyOpen.has(tier)
+  );
+  domCache.visibleTierSignature = tiers.filter(([tier], index) => {
+    const generators = groups.get(tier);
+    return index === 0 || generators.some(gen => gen.count > 0) ||
+      state.commits >= getGenCost(generators[0], 1);
+  }).map(([tier]) => tier).join('|');
 
   tiers.forEach(([tier, generators], index) => {
     const owned = generators.reduce((sum, gen) => sum + gen.count, 0);
-    const firstPurchase = getGenPurchaseInfo(generators[0]);
-    const isVisible = index === 0 || owned > 0 || firstPurchase.canBuy;
+    const firstCost = getGenCost(generators[0], 1);
+    const isVisible = index === 0 || owned > 0 || state.commits >= firstCost;
     if (!isVisible) return;
 
     const details = document.createElement('details');
@@ -415,6 +425,19 @@ function updateUI() {
     pBtn.disabled = pending <= 0;
     pBtn.classList.toggle('ready', pending > 0);
   }
+
+  const nextVisibleTierSignature = (() => {
+    const groups = new Map();
+    for (const gen of state.generators) {
+      if (!groups.has(gen.tier)) groups.set(gen.tier, []);
+      groups.get(gen.tier).push(gen);
+    }
+    return [...groups.entries()].filter(([tier, generators], index) =>
+      index === 0 || generators.some(gen => gen.count > 0) ||
+      state.commits >= getGenCost(generators[0], 1)
+    ).map(([tier]) => tier).join('|');
+  })();
+  if (nextVisibleTierSignature !== domCache.visibleTierSignature) renderGenerators();
 
   syncGeneratorBars();
 
