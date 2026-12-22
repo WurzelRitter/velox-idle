@@ -71,6 +71,7 @@ function makeRun(totalStars) {
     totalStars,
     generators: generatorsDef.map(def => ({ ...def, count: 0, upMult: 1 })),
     upgrades: upgradesDef.map(def => ({ ...def, bought: false })),
+    purchaseCounts: { generators: {}, upgrades: [] },
   };
 }
 
@@ -124,22 +125,28 @@ function purchaseCandidates(run) {
 
 function chooseCandidate(candidates, strategy) {
   const sorted = [...candidates].sort((a, b) => a.payback - b.payback);
-  if (strategy === 'generator-first') {
-    return sorted.find(item => item.kind === 'generator') || sorted[0];
-  }
-  if (strategy === 'upgrade-first') {
-    return sorted.find(item => item.kind === 'upgrade') || sorted[0];
-  }
-  return sorted[0];
+  const best = sorted[0];
+  if (strategy === 'roi') return best;
+
+  // Bias the purchase category only when its best option is reasonably close
+  // to the globally best payback. This avoids pathological upgrade hoarding.
+  const preferredKind = strategy === 'generator-first' ? 'generator' : 'upgrade';
+  const preferred = sorted.find(item =>
+    item.kind === preferredKind && item.payback <= best.payback * 1.5
+  );
+  return preferred || best;
 }
 
 function buy(run, candidate) {
   run.balance -= candidate.cost;
   if (candidate.kind === 'generator') {
     run.generators.find(item => item.id === candidate.id).count += 1;
+    run.purchaseCounts.generators[candidate.id] =
+      (run.purchaseCounts.generators[candidate.id] || 0) + 1;
   } else {
     const upgrade = run.upgrades.find(item => item.id === candidate.id);
     upgrade.bought = true;
+    run.purchaseCounts.upgrades.push(candidate.id);
     if (upgrade.type === 'global') run.globalMult *= upgrade.mult;
     if (upgrade.type === 'gen') {
       const gen = run.generators.find(item => item.id === upgrade.target);
@@ -204,6 +211,7 @@ function simulate(strategy) {
       endCps: totalCps(run),
       upgrades: boughtUpgrades,
       generators: generatorCounts,
+      purchases: run.purchaseCounts,
     });
   }
 
@@ -228,6 +236,9 @@ for (const strategy of STRATEGIES) {
       format(row.endCps).padStart(10),
       row.upgrades.length + '/' + upgradesDef.filter(item => item.type !== 'click').length,
     ].join(' | '));
+    console.log('  Buys: ' +
+      Object.entries(row.purchases.generators).map(([id, count]) => `${id} ×${count}`).join(', ') +
+      ' | Upgrades: ' + (row.purchases.upgrades.join(', ') || 'none'));
   }
   console.log('Total simulated time to ' + MAX_RELEASES + ' releases: ' + format(result.lifetimeHours) + ' h');
 }
