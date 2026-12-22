@@ -65,7 +65,7 @@ function pendingStars(runCommits, releaseCount) {
 
 function makeRun(totalStars) {
   return {
-    balance: BOOTSTRAP_COMMITS,
+    balance: 0,
     runCommits: BOOTSTRAP_COMMITS,
     globalMult: 1,
     totalStars,
@@ -156,7 +156,9 @@ function simulate(strategy) {
 
   for (let release = 0; release < MAX_RELEASES; release += 1) {
     const run = makeRun(totalStars);
-    // Bootstrap clicks are represented as starting commits, not elapsed time.
+    // The bootstrap commits purchase the first Bash script before passive
+    // simulation starts. Clicking time is intentionally excluded.
+    run.generators[0].count = Math.floor(BOOTSTRAP_COMMITS / generatorsDef[0].baseCost);
     cumulativeLifetimeCommits += BOOTSTRAP_COMMITS;
     const startSeconds = lifetimeSeconds;
     let steps = 0;
