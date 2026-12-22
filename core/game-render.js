@@ -325,17 +325,16 @@ function restoreRuntimeState(runtime, now = Date.now()) {
   const event = runtime?.activeEvent;
   if (event?.kind === 'boost' && Number.isFinite(event.mult) &&
       Number.isFinite(event.endsAt) && event.mult >= 1 && event.mult <= 10 &&
-      event.endsAt > now && event.endsAt <= now + 86400000) {
+      event.mult === 3 && event.endsAt > now && event.endsAt <= now + 86400000) {
     activeEvent = { kind: 'boost', mult: event.mult, endsAt: event.endsAt };
   }
 
   const pending = runtime?.pendingEvent;
-  if (!activeEvent && pending?.kind === 'boost' &&
-      Number.isFinite(pending.mult) && Number.isFinite(pending.durationSec)) {
+  if (!activeEvent && pending?.kind === 'boost' && pending.mult === 3 && pending.durationSec === 30) {
     pendingEvent = {
       kind: 'boost',
-      mult: sanitizeNumber(pending.mult, 3, 1, 10),
-      durationSec: sanitizeNumber(pending.durationSec, 30, 1, 300),
+      mult: 3,
+      durationSec: 30,
     };
   } else if (!activeEvent && pending?.kind === 'bounty' && Number.isFinite(pending.bonus)) {
     pendingEvent = {
