@@ -132,6 +132,7 @@ function validateImportPayload(parsed) {
     totalCommits: 1e100,
     runCommits: 1e100,
     stars: 5000,
+    totalStars: 5000,
     releaseCount: 10000,
     eventsTriggered: 1e9,
     hacksDefended: 1e9,
@@ -139,6 +140,10 @@ function validateImportPayload(parsed) {
     clickPower: 1e12,
     globalMult: 1e12,
   };
+
+  if (parsed.totalStars !== undefined && parsed.stars !== undefined && parsed.totalStars < parsed.stars) {
+    throw new Error('Gesamt-Stars dürfen nicht kleiner als verfügbare Stars sein');
+  }
 
   if (typeof parsed.commits !== 'number' || !Number.isFinite(parsed.commits) || parsed.commits < 0) {
     throw new Error('Ungültige Commit-Anzahl');
