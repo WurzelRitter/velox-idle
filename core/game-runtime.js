@@ -113,6 +113,8 @@ function loadGame() {
       if (boostStart > offlineStart && boostStart < now) boundaries.add(boostStart);
       if (boostEnd > offlineStart && boostEnd < now) boundaries.add(boostEnd);
       for (const expiry of offlinePenalties) {
+        const penaltyStart = expiry - PENALTY_DURATION_MS;
+        if (penaltyStart > offlineStart && penaltyStart < now) boundaries.add(penaltyStart);
         if (expiry > offlineStart && expiry < now) boundaries.add(expiry);
       }
 
@@ -121,7 +123,8 @@ function loadGame() {
       for (let i = 0; i < points.length - 1; i++) {
         const segmentStart = points[i];
         const segmentSec = (points[i + 1] - segmentStart) / 1000;
-        const activePenaltyCount = offlinePenalties.filter(t => t > segmentStart).length;
+        const activePenaltyCount = offlinePenalties.filter(t =>
+          t > segmentStart && t - PENALTY_DURATION_MS <= segmentStart).length;
         const penaltyMult = Math.max(MIN_PENALTY_MULT, 1 - activePenaltyCount * penaltyStep);
         const eventMult = boostStart !== null && segmentStart >= boostStart && segmentStart < boostEnd ? 3 : 1;
         gained += cps * segmentSec * offlineMult * penaltyMult * eventMult;
