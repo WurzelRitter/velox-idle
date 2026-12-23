@@ -29,9 +29,50 @@ function evalRule(rule, s) {
   return false;
 }
 
-function getOperationMetric(metric) { if (metric === 'researchLevels') return Object.values(state.researchLevels || {}).reduce((sum, level) => sum + Number(level || 0), 0); return Number(state[metric] || 0); }
-function evaluateOperations() { if (!state || !Array.isArray(state.completedOperations)) return; let changed = false; for (const op of defs.operations?.milestones || []) { if (state.completedOperations.includes(op.id) || getOperationMetric(op.metric) < op.target) continue; state.completedOperations.push(op.id); state.operationPoints += op.reward; showToast(`Operation abgeschlossen: ${op.name} (+${op.reward} Intel)`, 'amber'); changed = true; } if (changed) { playSfx('achievement'); if (rightTab === 'operations') renderOperations(); saveGame(); } }
-function buyDirective(id) { const d = defs.operations?.directives?.find(item => item.id === id); if (!d) return; const level = getOperationLevel(id); if (level >= d.maxLevel) return; const cost = d.cost + level * d.costStep; if (state.operationPoints < cost) return; state.operationPoints -= cost; state.operationLevels[id] = level + 1; playSfx('milestone'); showToast(`Protokoll aktiviert: ${d.name} · Lvl ${level + 1}`, 'amber'); renderOperations(); updateUI(); saveGame(); }
+function getOperationMetric(metric, targetId = null) {
+  if (metric === 'researchLevels') {
+    return Object.values(state.researchLevels || {}).reduce((sum, level) => sum + Number(level || 0), 0);
+  }
+  if (metric === 'genCount') {
+    return Number(state.generators.find(gen => gen.id === targetId)?.count || 0);
+  }
+  return Number(state[metric] || 0);
+}
+
+function evaluateOperations() {
+  if (!state || !Array.isArray(state.completedOperations)) return;
+  let changed = false;
+  for (const op of defs.operations?.milestones || []) {
+    if (state.completedOperations.includes(op.id)) continue;
+    if (op.requires && !state.completedOperations.includes(op.requires)) continue;
+    if (getOperationMetric(op.metric, op.targetId) < op.target) continue;
+    state.completedOperations.push(op.id);
+    state.operationPoints += op.reward;
+    showToast(`Etappe abgeschlossen: ${op.name} (+${op.reward} Intel)`, 'amber');
+    changed = true;
+  }
+  if (changed) {
+    playSfx('achievement');
+    if (rightTab === 'operations') renderOperations();
+    saveGame();
+  }
+}
+
+function buyDirective(id) {
+  const d = defs.operations?.directives?.find(item => item.id === id);
+  if (!d) return;
+  const level = getOperationLevel(id);
+  if (level >= d.maxLevel) return;
+  const cost = d.cost + level * d.costStep;
+  if (state.operationPoints < cost) return;
+  state.operationPoints -= cost;
+  state.operationLevels[id] = level + 1;
+  playSfx('milestone');
+  showToast(`Protokoll aktiviert: ${d.name} · Lvl ${level + 1}`, 'amber');
+  renderOperations();
+  updateUI();
+  saveGame();
+}
 
 function evaluateAchievements() {
   let unlockedNew = false;

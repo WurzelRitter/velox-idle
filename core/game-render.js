@@ -346,7 +346,92 @@ function renderResearch() {
   }
 }
 
-function renderOperations() { const list = document.getElementById('operations-list'), shop = document.getElementById('directives-list'); if (!list || !shop) return; const ops = defs.operations?.milestones || [], dirs = defs.operations?.directives || []; const points = document.getElementById('operations-points'), progress = document.getElementById('operations-progress'), badge = document.getElementById('operations-tab-count'); if (points) points.textContent = String(state.operationPoints); if (progress) progress.textContent = `${state.completedOperations.length} / ${ops.length}`; if (badge) badge.textContent = `${state.operationPoints} Intel`; list.replaceChildren(); for (const op of ops) { const done = state.completedOperations.includes(op.id), current = getOperationMetric(op.metric), pct = Math.max(0, Math.min(100, current / op.target * 100)); const card = document.createElement('article'); card.className = `research-card ${done ? 'researched' : ''}`; card.innerHTML = `<div class="research-card-top"><span class="research-level mono">${done ? 'ABGESCHLOSSEN' : 'OPERATION'}</span><span class="mono">+${op.reward} Intel</span></div><h3>${op.name}</h3><p>${op.desc}</p><div class="research-effect mono">${formatNum(Math.min(current, op.target))} / ${formatNum(op.target)}</div><div class="research-progress"><span style="width:${pct}%"></span></div><div class="research-card-foot"><span>${done ? 'Ziel erreicht' : 'Langzeitziel'}</span></div>`; list.appendChild(card); } shop.replaceChildren(); for (const d of dirs) { const level = getOperationLevel(d.id), maxed = level >= d.maxLevel, cost = d.cost + level * d.costStep, canBuy = !maxed && state.operationPoints >= cost; const card = document.createElement('article'); card.className = `research-card ${level ? 'researched' : ''}`; card.innerHTML = `<div class="research-card-top"><span class="research-level mono">${level}/${d.maxLevel}</span><span class="mono">DAUERHAFT</span></div><h3>${d.name}</h3><p>${d.desc}</p><div class="research-effect mono">${d.effectLabel}</div><div class="research-progress"><span style="width:${level / d.maxLevel * 100}%"></span></div><div class="research-card-foot"><span>${maxed ? 'MAX LEVEL' : `${cost} Intel`}</span><button class="buy-btn mono ${canBuy ? 'ready' : ''}" data-buy-directive="${d.id}" ${canBuy ? '' : 'disabled'}>${maxed ? 'Maximiert' : 'Aktivieren'}</button></div>`; shop.appendChild(card); } }
+function renderOperations() {
+  const list = document.getElementById('operations-list');
+  const shop = document.getElementById('directives-list');
+  if (!list || !shop) return;
+
+  const ops = defs.operations?.milestones || [];
+  const campaigns = defs.operations?.campaigns || [];
+  const dirs = defs.operations?.directives || [];
+  const completed = new Set(state.completedOperations || []);
+  const points = document.getElementById('operations-points');
+  const progress = document.getElementById('operations-progress');
+  const badge = document.getElementById('operations-tab-count');
+  if (points) points.textContent = String(state.operationPoints);
+  if (progress) progress.textContent = `${completed.size} / ${ops.length}`;
+  if (badge) badge.textContent = `${state.operationPoints} Intel`;
+
+  list.replaceChildren();
+  for (const campaign of campaigns) {
+    const stages = ops.filter(op => op.campaignId === campaign.id)
+      .sort((a, b) => a.stage - b.stage);
+    const doneCount = stages.filter(op => completed.has(op.id)).length;
+    const section = document.createElement('section');
+    section.className = 'campaign-card';
+    const heading = document.createElement('div');
+    heading.className = 'campaign-heading';
+    heading.innerHTML = `
+      <div class="campaign-heading-copy">
+        <span class="campaign-kicker mono">${campaign.eyebrow || 'DEVELOPMENT CAMPAIGN'}</span>
+        <h3>${campaign.name}</h3>
+        <p>${campaign.desc}</p>
+      </div>
+      <div class="campaign-count mono">${doneCount}/${stages.length}<span>ETAPPEN</span></div>
+    `;
+    section.appendChild(heading);
+
+    const stageList = document.createElement('div');
+    stageList.className = 'campaign-stages';
+    for (const op of stages) {
+      const done = completed.has(op.id);
+      // Older saves may already have completed a later legacy milestone before campaign gating existed.
+      const locked = !done && Boolean(op.requires && !completed.has(op.requires));
+      const current = getOperationMetric(op.metric, op.targetId);
+      const pct = Math.max(0, Math.min(100, current / op.target * 100));
+      const card = document.createElement('article');
+      card.className = `campaign-stage ${done ? 'completed' : ''} ${locked ? 'locked' : ''}`;
+      const targetName = op.metric === 'genCount'
+        ? (state.generators.find(gen => gen.id === op.targetId)?.name || 'Generator')
+        : null;
+      const progressLabel = op.metric === 'genCount'
+        ? `${formatNum(Math.min(current, op.target))} / ${formatNum(op.target)} ${targetName}`
+        : `${formatNum(Math.min(current, op.target))} / ${formatNum(op.target)}`;
+      card.innerHTML = `
+        <div class="campaign-stage-top">
+          <span class="campaign-stage-number mono">0${op.stage}</span>
+          <span class="campaign-stage-status mono">${done ? '✓ ABGESCHLOSSEN' : locked ? 'VORGESCHALTET' : 'ETAPPE'}</span>
+          <span class="campaign-stage-reward mono">+${op.reward} Intel</span>
+        </div>
+        <h4>${op.name}</h4>
+        <p>${op.desc}</p>
+        <div class="research-effect mono">${done ? 'Ziel erreicht' : locked ? 'Wird nach Abschluss der vorherigen Etappe freigeschaltet' : progressLabel}</div>
+        <div class="research-progress"><span style="width:${done ? 100 : pct}%"></span></div>
+      `;
+      stageList.appendChild(card);
+    }
+    section.appendChild(stageList);
+    list.appendChild(section);
+  }
+
+  shop.replaceChildren();
+  for (const d of dirs) {
+    const level = getOperationLevel(d.id);
+    const maxed = level >= d.maxLevel;
+    const cost = d.cost + level * d.costStep;
+    const canBuy = !maxed && state.operationPoints >= cost;
+    const card = document.createElement('article');
+    card.className = `research-card ${level ? 'researched' : ''}`;
+    card.innerHTML = `
+      <div class="research-card-top"><span class="research-level mono">${level}/${d.maxLevel}</span><span class="mono">DAUERHAFT</span></div>
+      <h3>${d.name}</h3><p>${d.desc}</p>
+      <div class="research-effect mono">${d.effectLabel}</div>
+      <div class="research-progress"><span style="width:${level / d.maxLevel * 100}%"></span></div>
+      <div class="research-card-foot"><span>${maxed ? 'MAX LEVEL' : `${cost} Intel`}</span><button class="buy-btn mono ${canBuy ? 'ready' : ''}" data-buy-directive="${d.id}" ${canBuy ? '' : 'disabled'}>${maxed ? 'Maximiert' : 'Aktivieren'}</button></div>
+    `;
+    shop.appendChild(card);
+  }
+}
 
 function renderAchievements() {
   const container = document.getElementById('achievements-list');
