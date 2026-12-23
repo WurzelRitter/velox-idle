@@ -265,6 +265,10 @@ function tick() {
 
   evaluateAchievements();
   evaluateOperations();
+  if (rightTab === 'operations' && now - lastOperationsRenderAt >= 1000) {
+    lastOperationsRenderAt = now;
+    renderOperations();
+  }
   updateUI();
 }
 
