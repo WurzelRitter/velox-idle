@@ -42,16 +42,23 @@ function getOperationMetric(metric, targetId = null) {
 function evaluateOperations() {
   if (!state || !Array.isArray(state.completedOperations)) return;
   let changed = false;
+  const newlyCompleted = [];
   for (const op of defs.operations?.milestones || []) {
     if (state.completedOperations.includes(op.id)) continue;
     if (op.requires && !state.completedOperations.includes(op.requires)) continue;
     if (getOperationMetric(op.metric, op.targetId) < op.target) continue;
     state.completedOperations.push(op.id);
     state.operationPoints += op.reward;
+    newlyCompleted.push(op);
     showToast(`Etappe abgeschlossen: ${op.name} (+${op.reward} Intel)`, 'amber');
     changed = true;
   }
   if (changed) {
+    const unlocked = (defs.operations?.directives || [])
+      .filter(d => d.requires && newlyCompleted.some(op => op.id === d.requires));
+    for (const directive of unlocked) {
+      showToast(`Neues Protokoll freigeschaltet: ${directive.name}`, 'amber');
+    }
     playSfx('achievement');
     if (rightTab === 'operations') renderOperations();
     saveGame();
@@ -61,6 +68,7 @@ function evaluateOperations() {
 function buyDirective(id) {
   const d = defs.operations?.directives?.find(item => item.id === id);
   if (!d) return;
+  if (d.requires && !state.completedOperations.includes(d.requires)) return;
   const level = getOperationLevel(id);
   if (level >= d.maxLevel) return;
   const cost = d.cost + level * d.costStep;
