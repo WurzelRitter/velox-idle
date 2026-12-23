@@ -69,7 +69,8 @@
       "metric": "genCount",
       "targetId": "container",
       "target": 10,
-      "reward": 1
+      "reward": 1,
+      "requires": "op_first_release"
     },
     {
       "id": "op_homelab_core",
@@ -114,7 +115,8 @@
       "metric": "genCount",
       "targetId": "idp",
       "target": 2,
-      "reward": 1
+      "reward": 1,
+      "requires": "op_advanced_program"
     },
     {
       "id": "op_mirror_network",
@@ -159,7 +161,8 @@
       "metric": "genCount",
       "targetId": "gpu_farm",
       "target": 1,
-      "reward": 2
+      "reward": 2,
+      "requires": "op_open_ecosystem"
     },
     {
       "id": "op_autonomous_core",
