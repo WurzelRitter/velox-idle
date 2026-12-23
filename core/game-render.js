@@ -418,16 +418,20 @@ function renderOperations() {
   for (const d of dirs) {
     const level = getOperationLevel(d.id);
     const maxed = level >= d.maxLevel;
+    const unlocked = !d.requires || completed.has(d.requires);
     const cost = d.cost + level * d.costStep;
-    const canBuy = !maxed && state.operationPoints >= cost;
+    const canBuy = unlocked && !maxed && state.operationPoints >= cost;
+    const requirement = d.requires
+      ? ops.find(op => op.id === d.requires)
+      : null;
     const card = document.createElement('article');
-    card.className = `research-card ${level ? 'researched' : ''}`;
+    card.className = `research-card ${level ? 'researched' : ''} ${unlocked ? '' : 'directive-locked'}`;
     card.innerHTML = `
-      <div class="research-card-top"><span class="research-level mono">${level}/${d.maxLevel}</span><span class="mono">DAUERHAFT</span></div>
+      <div class="research-card-top"><span class="research-level mono">${unlocked ? `${level}/${d.maxLevel}` : 'GESPERRT'}</span><span class="mono">${unlocked ? 'DAUERHAFT' : 'KAMPAGNEN-UNLOCK'}</span></div>
       <h3>${d.name}</h3><p>${d.desc}</p>
-      <div class="research-effect mono">${d.effectLabel}</div>
-      <div class="research-progress"><span style="width:${level / d.maxLevel * 100}%"></span></div>
-      <div class="research-card-foot"><span>${maxed ? 'MAX LEVEL' : `${cost} Intel`}</span><button class="buy-btn mono ${canBuy ? 'ready' : ''}" data-buy-directive="${d.id}" ${canBuy ? '' : 'disabled'}>${maxed ? 'Maximiert' : 'Aktivieren'}</button></div>
+      <div class="research-effect mono">${unlocked ? d.effectLabel : `Freischaltung: ${requirement?.name || 'Kampagnenfortschritt'}`}</div>
+      <div class="research-progress"><span style="width:${unlocked ? level / d.maxLevel * 100 : 0}%"></span></div>
+      <div class="research-card-foot"><span>${!unlocked ? 'Noch gesperrt' : maxed ? 'MAX LEVEL' : `${cost} Intel`}</span><button class="buy-btn mono ${canBuy ? 'ready' : ''}" data-buy-directive="${d.id}" ${canBuy ? '' : 'disabled'}>${!unlocked ? 'Gesperrt' : maxed ? 'Maximiert' : 'Aktivieren'}</button></div>
     `;
     shop.appendChild(card);
   }
