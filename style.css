@@ -752,3 +752,46 @@ footer { border-top: 1px solid #18181b; padding: 16px; text-align: center; font-
 .directive-locked { opacity: .62; filter: saturate(.72); }
 .directive-locked .research-effect { color: var(--dim); }
 .directive-locked .research-progress span { background: var(--dim); }
+
+
+/* Project links and maintainer credit */
+footer .footer-brand {
+  color: #a1a1aa;
+  font-size: 12px;
+  font-weight: 700;
+}
+footer .footer-meta {
+  margin-top: 4px;
+  color: #52525b;
+}
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px 18px;
+  margin-top: 12px;
+}
+.footer-links a {
+  color: #a1a1aa;
+  text-decoration: none;
+  transition: color 0.18s ease;
+}
+.footer-links a:hover {
+  color: var(--emerald-light);
+}
+.footer-links a span {
+  font-size: 10px;
+  opacity: 0.7;
+}
+.footer-credit {
+  color: #52525b;
+}
+.footer-credit a {
+  color: #71717a;
+}
+@media (max-width: 480px) {
+  .footer-links {
+    gap: 10px 14px;
+  }
+}
