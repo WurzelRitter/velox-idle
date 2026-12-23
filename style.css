@@ -741,3 +741,9 @@ footer { border-top: 1px solid #18181b; padding: 16px; text-align: center; font-
   .campaign-stage p { min-height: 0; }
   .mission-brief h2 { font-size: 15px; }
 }
+
+
+/* Campaign-unlocked permanent protocols */
+.directive-locked { opacity: .62; filter: saturate(.72); }
+.directive-locked .research-effect { color: var(--dim); }
+.directive-locked .research-progress span { background: var(--dim); }
