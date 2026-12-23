@@ -385,7 +385,8 @@ function renderOperations() {
     stageList.className = 'campaign-stages';
     for (const op of stages) {
       const done = completed.has(op.id);
-      const locked = Boolean(op.requires && !completed.has(op.requires));
+      // Older saves may already have completed a later legacy milestone before campaign gating existed.
+      const locked = !done && Boolean(op.requires && !completed.has(op.requires));
       const current = getOperationMetric(op.metric, op.targetId);
       const pct = Math.max(0, Math.min(100, current / op.target * 100));
       const card = document.createElement('article');
