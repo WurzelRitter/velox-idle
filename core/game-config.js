@@ -75,3 +75,4 @@ let penalties = [];
 let modalMode = 'export';
 let pendingConfirmAction = null;
 let loopStarted = false;
+let lastOperationsRenderAt = 0;
