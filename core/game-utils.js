@@ -3,7 +3,9 @@ async function loadJsonSafe(path, fallback) {
     const res = await fetch(path, { cache: 'no-cache' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    return Array.isArray(data) && data.length ? data : fallback;
+    if (Array.isArray(data)) return data.length ? data : fallback;
+    if (data && typeof data === 'object' && Object.keys(data).length > 0) return data;
+    return fallback;
   } catch (err) {
     console.warn(`Fallback für ${path}:`, err);
     return fallback;
