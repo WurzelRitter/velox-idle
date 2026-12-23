@@ -252,6 +252,62 @@
         "perLevel": 0.05
       },
       "effectLabel": "+5% Klick-Leistung je Level"
+    },
+    {
+      "id": "dir_build_cache",
+      "name": "Distributed Build Cache",
+      "desc": "Geteilte Build-Artefakte vermeiden doppelte Arbeit und beschleunigen jede Pipeline.",
+      "requires": "op_first_release",
+      "maxLevel": 5,
+      "cost": 2,
+      "costStep": 2,
+      "effect": {
+        "type": "production_mult",
+        "perLevel": 0.02
+      },
+      "effectLabel": "+2% Gesamtproduktion je Level"
+    },
+    {
+      "id": "dir_predictive_ops",
+      "name": "Predictive Operations",
+      "desc": "Vorausschauende Planung hält deine Infrastruktur auch ohne aktive Sitzung effizient.",
+      "requires": "op_advanced_program",
+      "maxLevel": 4,
+      "cost": 2,
+      "costStep": 2,
+      "effect": {
+        "type": "offline_mult",
+        "perLevel": 0.05
+      },
+      "effectLabel": "+5% Offline-Ertrag je Level"
+    },
+    {
+      "id": "dir_open_research",
+      "name": "Open Research Grants",
+      "desc": "Ein offenes Forschungsbudget beschleunigt dauerhaft kommende Forschungsprojekte.",
+      "requires": "op_open_ecosystem",
+      "maxLevel": 3,
+      "cost": 3,
+      "costStep": 2,
+      "effect": {
+        "type": "research_gain",
+        "perLevel": 0.06
+      },
+      "effectLabel": "+6% Forschungspunkte je Level"
+    },
+    {
+      "id": "dir_maintainer_network",
+      "name": "Maintainer Network",
+      "desc": "Ein aktives Netzwerk aus Maintainerinnen und Maintainer stärkt deinen manuellen Entwicklungs-Workflow.",
+      "requires": "op_orbital_age",
+      "maxLevel": 3,
+      "cost": 3,
+      "costStep": 2,
+      "effect": {
+        "type": "click_mult",
+        "perLevel": 0.06
+      },
+      "effectLabel": "+6% Klick-Leistung je Level"
     }
   ]
 }
