@@ -1,52 +1,200 @@
 {
+  "campaigns": [
+    {
+      "id": "foundation",
+      "eyebrow": "PHASE 01 · THE BEGINNING",
+      "name": "Foundation",
+      "desc": "Vom ersten Skript zum verlässlichen Entwickler-Setup. Lege die Basis, auf der alles Weitere aufbaut."
+    },
+    {
+      "id": "platform",
+      "eyebrow": "PHASE 02 · BUILD & AUTOMATE",
+      "name": "Platform Engineering",
+      "desc": "Mach aus deinem Homelab eine automatisierte Plattform mit Forschung, reproduzierbaren Abläufen und professionellen Releases."
+    },
+    {
+      "id": "global",
+      "eyebrow": "PHASE 03 · CONNECT THE WORLD",
+      "name": "Global Ecosystem",
+      "desc": "Verbinde Dienste und Standorte zu einem offenen, leistungsfähigen Ökosystem mit globaler Reichweite."
+    },
+    {
+      "id": "frontier",
+      "eyebrow": "PHASE 04 · BEYOND THE HORIZON",
+      "name": "The Final Frontier",
+      "desc": "Skaliere über klassische Rechenzentren hinaus – mit eigener Compute-Forschung, autonomen Systemen und orbitaler Infrastruktur."
+    }
+  ],
   "milestones": [
     {
+      "id": "op_first_script",
+      "campaignId": "foundation",
+      "stage": 1,
+      "name": "Automatisierter Alltag",
+      "desc": "Besitze zehn Bash-Skripte und automatisiere deine ersten Routineaufgaben.",
+      "metric": "genCount",
+      "targetId": "script",
+      "target": 10,
+      "reward": 1
+    },
+    {
+      "id": "op_cron_network",
+      "campaignId": "foundation",
+      "stage": 2,
+      "name": "Always-on Workloads",
+      "desc": "Betreibe zehn Cronjobs für Aufgaben, die zuverlässig im Hintergrund laufen.",
+      "metric": "genCount",
+      "targetId": "cron",
+      "target": 10,
+      "reward": 1,
+      "requires": "op_first_script"
+    },
+    {
       "id": "op_first_release",
+      "campaignId": "foundation",
+      "stage": 3,
       "name": "Release Engineering",
       "desc": "Veröffentliche drei Major Releases und etabliere einen stabilen Release-Zyklus.",
       "metric": "releaseCount",
       "target": 3,
+      "reward": 1,
+      "requires": "op_cron_network"
+    },
+    {
+      "id": "op_container_platform",
+      "campaignId": "platform",
+      "stage": 1,
+      "name": "Containerisierte Dienste",
+      "desc": "Betreibe zehn Docker-Container als Grundlage deiner Service-Plattform.",
+      "metric": "genCount",
+      "targetId": "container",
+      "target": 10,
       "reward": 1
     },
     {
-      "id": "op_global_reach",
-      "name": "Global Reach",
-      "desc": "Sammle insgesamt 25 Stars über alle Releases hinweg.",
-      "metric": "totalStars",
-      "target": 25,
-      "reward": 2
+      "id": "op_homelab_core",
+      "campaignId": "platform",
+      "stage": 2,
+      "name": "Homelab Core",
+      "desc": "Baue fünf Mini-Server auf und schaffe die Basis für deine eigene Plattform.",
+      "metric": "genCount",
+      "targetId": "nuc",
+      "target": 5,
+      "reward": 1,
+      "requires": "op_container_platform"
     },
     {
       "id": "op_research_directorate",
+      "campaignId": "platform",
+      "stage": 3,
       "name": "Research Directorate",
       "desc": "Erreiche insgesamt zehn Forschungslevel in deinen Spezialisierungen.",
       "metric": "researchLevels",
       "target": 10,
-      "reward": 2
-    },
-    {
-      "id": "op_open_ecosystem",
-      "name": "Open Ecosystem",
-      "desc": "Erzeuge eine Milliarde Lifetime-Commits.",
-      "metric": "lifetimeCommits",
-      "target": 1000000000,
-      "reward": 2
+      "reward": 2,
+      "requires": "op_homelab_core"
     },
     {
       "id": "op_advanced_program",
-      "name": "Advanced Program",
-      "desc": "Veröffentliche zehn Major Releases.",
+      "campaignId": "platform",
+      "stage": 4,
+      "name": "Advanced Release Program",
+      "desc": "Veröffentliche zehn Major Releases und professionalisiere deinen Entwicklungszyklus.",
       "metric": "releaseCount",
       "target": 10,
-      "reward": 3
+      "reward": 3,
+      "requires": "op_research_directorate"
+    },
+    {
+      "id": "op_identity_fabric",
+      "campaignId": "global",
+      "stage": 1,
+      "name": "Identity Fabric",
+      "desc": "Betreibe zwei Identity-Provider-Cluster und verbinde deine Dienste über eine gemeinsame Identitätsschicht.",
+      "metric": "genCount",
+      "targetId": "idp",
+      "target": 2,
+      "reward": 1
+    },
+    {
+      "id": "op_mirror_network",
+      "campaignId": "global",
+      "stage": 2,
+      "name": "Open Distribution",
+      "desc": "Baue ein EU-Mirror-Netzwerk für die zuverlässige Verteilung deiner Pakete.",
+      "metric": "genCount",
+      "targetId": "mirror",
+      "target": 1,
+      "reward": 1,
+      "requires": "op_identity_fabric"
+    },
+    {
+      "id": "op_global_reach",
+      "campaignId": "global",
+      "stage": 3,
+      "name": "Global Reach",
+      "desc": "Sammle insgesamt 25 Stars über alle Releases hinweg und gewinne eine wachsende Community.",
+      "metric": "totalStars",
+      "target": 25,
+      "reward": 2,
+      "requires": "op_mirror_network"
+    },
+    {
+      "id": "op_open_ecosystem",
+      "campaignId": "global",
+      "stage": 4,
+      "name": "Open Ecosystem",
+      "desc": "Erzeuge eine Milliarde Lifetime-Commits und etabliere dein Ökosystem als echte Plattform.",
+      "metric": "lifetimeCommits",
+      "target": 1000000000,
+      "reward": 2,
+      "requires": "op_global_reach"
+    },
+    {
+      "id": "op_gpu_research",
+      "campaignId": "frontier",
+      "stage": 1,
+      "name": "Compute Research",
+      "desc": "Betreibe deine erste GPU-Compute-Farm für Builds, Simulationen und neue Forschung.",
+      "metric": "genCount",
+      "targetId": "gpu_farm",
+      "target": 1,
+      "reward": 2
+    },
+    {
+      "id": "op_autonomous_core",
+      "campaignId": "frontier",
+      "stage": 2,
+      "name": "Autonomous Core",
+      "desc": "Errichte ein autonomes Rechenzentrum, das Energie, Kühlung und Workloads selbst optimiert.",
+      "metric": "genCount",
+      "targetId": "autonomous_dc",
+      "target": 1,
+      "reward": 3,
+      "requires": "op_gpu_research"
+    },
+    {
+      "id": "op_orbital_network",
+      "campaignId": "frontier",
+      "stage": 3,
+      "name": "Orbital Network",
+      "desc": "Bring deine Rechen- und Netzwerk-Infrastruktur in den Orbit.",
+      "metric": "genCount",
+      "targetId": "orbital_infra",
+      "target": 1,
+      "reward": 4,
+      "requires": "op_autonomous_core"
     },
     {
       "id": "op_orbital_age",
+      "campaignId": "frontier",
+      "stage": 4,
       "name": "Orbital Age",
-      "desc": "Sammle insgesamt 100 Stars und erreiche die nächste Evolutionsstufe deiner Infrastruktur.",
+      "desc": "Sammle insgesamt 100 Stars und finanziere die nächste Evolutionsstufe deines Technologie-Ökosystems.",
       "metric": "totalStars",
       "target": 100,
-      "reward": 5
+      "reward": 5,
+      "requires": "op_orbital_network"
     }
   ],
   "directives": [
